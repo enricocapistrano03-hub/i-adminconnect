@@ -681,7 +681,7 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
   <div class="requirements-panel" style="background: #f0fdf4; border-color: #bbf7d0; margin-bottom: 25px;">
     <div style="font-weight: 700; color: #166534;">Document Claiming Advisory</div>
     <div style="font-size: 0.88rem; color: #166534; margin-top: 4px; line-height: 1.55;">
-      The <?= strtolower($req['requester_role']) ?> can claim the physical copy of the document directly at the <strong>Office of the Registrar</strong> during campus hours (7:00 AM &ndash; 4:00 PM). Please present a valid School ID upon claiming.<br>
+      The <?= strtolower($req['requester_role']) ?> can claim the physical copy of the document directly at the <strong>Office of the Registrar</strong> during campus hours (7:00 AM &ndash; 4:00 PM). Please present a valid <strong>School ID</strong> and official <strong>Claim Stub</strong> upon claiming.<br>
       <span style="color: #92400e; font-weight: 700;">Note: PLEASE OBSERVE PROPER DRESS CODE</span> &mdash; No ID, No Entry. Strictly no sleeveless tops, shorts, ripped jeans, or slippers inside the campus.
     </div>
   </div>

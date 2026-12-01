@@ -363,10 +363,26 @@ $processed_by_str = !empty($req['processed_by']) ? $req['processed_by'] : 'Pendi
     }
     <?php else: ?>
     .print-blocked-msg { display: none; }
+    @page {
+      size: A4 portrait;
+      margin: 10mm 12mm;
+    }
     @media print {
-      body { background: #ffffff; padding: 0; }
+      html, body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
       .screen-actions, .stub-info-banner { display: none !important; }
-      .stub-box { box-shadow: none; max-width: 100%; border: 2px solid #000000; margin: 0; }
+      .stub-box {
+        box-shadow: none !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        border: 2px solid #000000 !important;
+        margin: 0 auto !important;
+        break-inside: avoid;
+      }
       .release-date-val { color: #000000; }
     }
     <?php endif; ?>

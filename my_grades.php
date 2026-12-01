@@ -404,12 +404,19 @@ $clean_grade_num = trim(str_ireplace('Grade', '', $student_grade_level));
   }
 }
 <?php else: ?>
+@page {
+  size: A4 portrait;
+  margin: 10mm 12mm;
+}
 @media print {
   body * { visibility: hidden; }
   #printableReportCard, #printableReportCard * { visibility: visible; }
   #printableReportCard {
-    position: absolute; left: 0; top: 0; width: 100%;
-    margin: 0; padding: 20px; border: none !important; box-shadow: none !important;
+    position: absolute; left: 0; top: 0; width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    margin: 0 !important; padding: 4mm 6mm !important; border: none !important; box-shadow: none !important;
+    break-inside: avoid;
   }
   .sidebar, header, .breadcrumb-nav, button { display: none !important; }
 }

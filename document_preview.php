@@ -392,14 +392,15 @@ if ($is_staff && isset($_GET['export']) && $_GET['export'] === 'word') {
       gap: 12px;
     }
 
-    /* Official US Letter Paper (8.5in x 11in = 816px x 1056px @ 96dpi) */
+    /* Official A4 Paper Dimensions (210mm x 297mm = 794px x 1123px @ 96dpi) */
     .paper-sheet {
       width: 100%;
-      max-width: 816px;
-      min-height: 1056px;
+      max-width: 794px;
+      min-height: 1123px;
+      box-sizing: border-box;
       margin: 0 auto;
       background: #ffffff;
-      padding: 46px 68px 42px 68px;
+      padding: 44px 60px 38px 60px;
       box-shadow: 0 12px 35px rgba(15, 23, 42, 0.16);
       position: relative;
       display: flex;
@@ -555,10 +556,38 @@ if ($is_staff && isset($_GET['export']) && $_GET['export'] === 'word') {
     }
     <?php else: ?>
     .print-blocked-msg { display: none; }
+    @page {
+      size: A4 portrait;
+      margin: 10mm 12mm;
+    }
     @media print {
-      body { background: #ffffff; padding: 0; }
+      html, body {
+        width: 100%;
+        height: auto;
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
       .toolbar, .alert-box { display: none !important; }
-      .paper-sheet { box-shadow: none; margin: 0; padding: 36px 54px; max-width: 100%; min-height: auto; }
+      .paper-sheet {
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 274mm !important;
+        min-height: 274mm !important;
+        max-height: 274mm !important;
+        margin: 0 auto !important;
+        padding: 6mm 8mm !important;
+        box-shadow: none !important;
+        box-sizing: border-box !important;
+        overflow: hidden !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        page-break-after: avoid;
+        break-inside: avoid;
+      }
+      .doc-header { margin-bottom: 16px; }
+      .doc-footer { margin-top: 16px; }
       .doc-body-area[contenteditable="true"] { outline: none !important; }
     }
     <?php endif; ?>

@@ -1113,6 +1113,13 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
   </div>
 </div>
 
+<style>
+@page {
+  size: A4 portrait;
+  margin: 10mm 12mm;
+}
+</style>
+
 <!-- JavaScript for All-Subjects Report Editor & Report Preview -->
 <script>
 const defaultTagSciSubjects = <?= json_encode($default_tagsci_subjects) ?>;
@@ -1458,7 +1465,7 @@ function closeSF9Modal() {
 function printSF9() {
   const printContents = document.getElementById('sf9PrintArea').innerHTML;
   const originalContents = document.body.innerHTML;
-  document.body.innerHTML = '<div style="padding: 30px; font-family: Arial, sans-serif;">' + printContents + '</div>';
+  document.body.innerHTML = '<div style="width: 100%; max-width: 100%; box-sizing: border-box; padding: 4mm 6mm; font-family: Arial, sans-serif; background: #ffffff;">' + printContents + '</div>';
   window.print();
   document.body.innerHTML = originalContents;
   window.location.reload();

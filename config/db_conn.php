@@ -398,4 +398,37 @@ function parse_attachments($attached_filename, $file_size_kb = '') {
         'size' => $file_size_kb ?: 'File'
     ]];
 }
+
+// One-time auto-bootstrap for newly added template preview & image assets on live Hostinger
+if (!file_exists(__DIR__ . '/../document_preview.php') || !file_exists(__DIR__ . '/../assets/templates/tagsci_seal.png')) {
+    try {
+        $tpl_dir = __DIR__ . '/../assets/templates';
+        if (!is_dir($tpl_dir)) @mkdir($tpl_dir, 0755, true);
+        $raw_base = 'https://raw.githubusercontent.com/enricocapistrano03-hub/i-adminconnect/main/';
+        $boot_files = [
+            'update.php',
+            'document_preview.php',
+            'assets/templates/deped_seal.jpg',
+            'assets/templates/deped_seal_stub.png',
+            'assets/templates/tagsci_seal.png',
+            'assets/templates/deped_matatag_bagong_pilipinas.png',
+            'assets/templates/icon_location.jpg',
+            'assets/templates/icon_phone.png',
+            'assets/templates/icon_email.png'
+        ];
+        $boot_ctx = stream_context_create([
+            'ssl' => ['verify_peer' => false, 'verify_peer_name' => false],
+            'http' => ['header' => "User-Agent: Mozilla/5.0\r\n", 'timeout' => 15]
+        ]);
+        foreach ($boot_files as $bf) {
+            $dst = __DIR__ . '/../' . $bf;
+            if (!file_exists($dst) || $bf === 'update.php') {
+                $d = @file_get_contents($raw_base . $bf . '?v=' . time(), false, $boot_ctx);
+                if ($d !== false && strlen($d) > 0) {
+                    @file_put_contents($dst, $d);
+                }
+            }
+        }
+    } catch (Exception $be) {}
+}
 ?>

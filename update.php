@@ -13,6 +13,7 @@ $files = [
     'request_details.php',
     'claim_slip.php',
     'document_preview.php',
+    'update.php',
     'view_file.php',
     'edit_request.php',
     'records.php',

@@ -43,8 +43,8 @@ $my_grades = $grades_stmt->fetchAll();
 // Group by Core Subjects vs Elective Subjects
 $core_grades = [];
 $elective_grades = [];
-$student_age = '—';
-$student_sex = '—';
+$student_age = '';
+$student_sex = '';
 $adviser_name = 'ROLDAN DUMALAGAN';
 
 $total_points = 0;
@@ -54,10 +54,24 @@ $failed_subjects = 0;
 $term1_sum = 0;
 $term1_cnt = 0;
 
+// Sort grades in official TagSci curriculum order
+$canonical_names = array_column(tagsci_default_subjects(), 'name');
+usort($my_grades, function($a, $b) use ($canonical_names) {
+    $catA = (stripos($a['subject_category'] ?? 'Core Subjects', 'Elective') !== false) ? 1 : 0;
+    $catB = (stripos($b['subject_category'] ?? 'Core Subjects', 'Elective') !== false) ? 1 : 0;
+    if ($catA !== $catB) return $catA <=> $catB;
+    $idxA = array_search($a['subject_name'], $canonical_names);
+    $idxB = array_search($b['subject_name'], $canonical_names);
+    $idxA = ($idxA === false) ? 999 : $idxA;
+    $idxB = ($idxB === false) ? 999 : $idxB;
+    if ($idxA !== $idxB) return $idxA <=> $idxB;
+    return strcmp($a['subject_name'], $b['subject_name']);
+});
+
 foreach ($my_grades as $g) {
     if (!empty($g['student_age'])) $student_age = $g['student_age'];
     if (!empty($g['student_sex'])) $student_sex = $g['student_sex'];
-    if (!empty($g['teacher_name']) && $g['teacher_name'] !== 'Faculty Staff') $adviser_name = $g['teacher_name'];
+    if (!empty($g['teacher_name']) && $g['teacher_name'] !== 'Faculty Staff' && $g['teacher_name'] !== 'Faculty Adviser') $adviser_name = $g['teacher_name'];
     if (!empty($g['grade_level'])) $student_grade_level = $g['grade_level'];
     if (!empty($g['section'])) $student_section = $g['section'];
 
@@ -72,10 +86,12 @@ foreach ($my_grades as $g) {
         $term1_cnt++;
     }
 
-    if ($g['final_grade'] !== null) {
-        $total_points += (float)$g['final_grade'];
+    $has_all_3_terms = ($g['q1'] !== null && $g['q2'] !== null && $g['q3'] !== null);
+    if ($has_all_3_terms) {
+        $computed_fin = round(((float)$g['q1'] + (float)$g['q2'] + (float)$g['q3']) / 3);
+        $total_points += $computed_fin;
         $graded_subjects_count++;
-        if ($g['final_grade'] >= 75) $passed_subjects++;
+        if ($computed_fin >= 75) $passed_subjects++;
         else $failed_subjects++;
     }
 }
@@ -222,7 +238,7 @@ $clean_grade_num = trim(str_ireplace('Grade', '', $student_grade_level));
       </div>
     <?php endif; ?>
 
-    <!-- Official Dual-Logo Header matching TagSci Photo 7 -->
+    <!-- Official Dual-Logo Header matching TagSci Original Form -->
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px;">
       <img src="assets/templates/deped_seal.jpg" alt="DepEd Seal" style="width: 78px; height: 78px; object-fit: contain;">
       <div style="text-align: center; line-height: 1.28;">
@@ -237,14 +253,14 @@ $clean_grade_num = trim(str_ireplace('Grade', '', $student_grade_level));
       <img src="assets/templates/tagsci_seal.png" alt="TagSci Seal" style="width: 78px; height: 78px; object-fit: contain;">
     </div>
 
-    <!-- Learner Details Grid matching Photo 7 -->
+    <!-- Learner Details Grid matching TagSci Original Form -->
     <div style="display: grid; grid-template-columns: 1.8fr 0.7fr 1fr; gap: 8px 18px; margin-bottom: 18px; font-size: 0.92rem;">
-      <div><strong>Name:</strong> <span style="border-bottom: 1px solid #0f172a; padding: 0 8px 1px 8px; text-transform: uppercase;"><?= htmlspecialchars($student_name) ?></span></div>
-      <div><strong>Age:</strong> <span style="border-bottom: 1px solid #0f172a; padding: 0 12px 1px 12px;"><?= htmlspecialchars($student_age) ?></span></div>
-      <div><strong>Sex:</strong> <span style="border-bottom: 1px solid #0f172a; padding: 0 12px 1px 12px; text-transform: uppercase;"><?= htmlspecialchars($student_sex) ?></span></div>
-      <div><strong>LRN:</strong> <span style="border-bottom: 1px solid #0f172a; padding: 0 8px 1px 8px; font-family: monospace; font-weight: 700;"><?= htmlspecialchars($student_lrn ?: 'Pending') ?></span></div>
-      <div><strong>Grade:</strong> <span style="border-bottom: 1px solid #0f172a; padding: 0 14px 1px 14px;"><?= htmlspecialchars($clean_grade_num) ?></span></div>
-      <div><strong>Section:</strong> <span style="border-bottom: 1px solid #0f172a; padding: 0 10px 1px 10px; text-transform: uppercase;"><?= htmlspecialchars($student_section ?: 'NOETHER') ?></span></div>
+      <div><strong>Name:</strong> <span style="display: inline-block; min-width: 180px; border-bottom: 1px solid #0f172a; padding: 0 6px 1px 6px; text-transform: uppercase;"><?= htmlspecialchars($student_name) ?></span></div>
+      <div><strong>Age:</strong> <span style="display: inline-block; min-width: 65px; border-bottom: 1px solid #0f172a; padding: 0 8px 1px 8px; text-align: center;"><?= $student_age !== '' ? htmlspecialchars($student_age) : '&nbsp;' ?></span></div>
+      <div><strong>Sex:</strong> <span style="display: inline-block; min-width: 85px; border-bottom: 1px solid #0f172a; padding: 0 8px 1px 8px; text-transform: uppercase;"><?= $student_sex !== '' ? htmlspecialchars($student_sex) : '&nbsp;' ?></span></div>
+      <div><strong>LRN:</strong> <span style="display: inline-block; min-width: 140px; border-bottom: 1px solid #0f172a; padding: 0 6px 1px 6px;"><?= htmlspecialchars($student_lrn ?: '') ?>&nbsp;</span></div>
+      <div><strong>Grade:</strong> <span style="display: inline-block; min-width: 55px; border-bottom: 1px solid #0f172a; padding: 0 8px 1px 8px; text-align: center;"><?= htmlspecialchars($clean_grade_num) ?></span></div>
+      <div><strong>Section:</strong> <span style="display: inline-block; min-width: 90px; border-bottom: 1px solid #0f172a; padding: 0 8px 1px 8px; text-transform: uppercase;"><?= htmlspecialchars($student_section ?: 'NOETHER') ?></span></div>
     </div>
 
     <div style="text-align: center; font-weight: 900; font-size: 0.96rem; margin: 14px 0 10px 0; letter-spacing: 0.4px; text-transform: uppercase;">
@@ -261,73 +277,60 @@ $clean_grade_num = trim(str_ireplace('Grade', '', $student_grade_level));
         </div>
       </div>
     <?php else: ?>
+      <?php
+      $render_group_rows = function(string $group_title, array $rows, int $pad_blank_rows = 0) {
+          echo '<tr>';
+          echo '<td style="padding: 6px 14px; border: 1px solid #0f172a; font-weight: 800; text-align: center;">' . htmlspecialchars($group_title) . ':</td>';
+          echo '<td style="border: 1px solid #0f172a;"></td><td style="border: 1px solid #0f172a;"></td><td style="border: 1px solid #0f172a;"></td><td style="border: 1px solid #0f172a;"></td><td style="border: 1px solid #0f172a;"></td>';
+          echo '</tr>';
+          foreach ($rows as $row) {
+              $has_3 = ($row['q1'] !== null && $row['q2'] !== null && $row['q3'] !== null);
+              $fin_val = $has_3 ? round(((float)$row['q1'] + (float)$row['q2'] + (float)$row['q3']) / 3) : null;
+              $rem_val = ($fin_val !== null) ? ($fin_val >= 75 ? 'Passed' : 'Failed') : '';
+              echo '<tr>';
+              echo '<td style="padding: 6px 14px; border: 1px solid #0f172a;">' . htmlspecialchars($row['subject_name']) . '</td>';
+              echo '<td style="padding: 6px; text-align: center; border: 1px solid #0f172a;">' . ($row['q1'] !== null ? number_format($row['q1'], 0) : '') . '</td>';
+              echo '<td style="padding: 6px; text-align: center; border: 1px solid #0f172a;">' . ($row['q2'] !== null ? number_format($row['q2'], 0) : '') . '</td>';
+              echo '<td style="padding: 6px; text-align: center; border: 1px solid #0f172a;">' . ($row['q3'] !== null ? number_format($row['q3'], 0) : '') . '</td>';
+              echo '<td style="padding: 6px; text-align: center; border: 1px solid #0f172a; font-weight: 700;">' . ($fin_val !== null ? number_format($fin_val, 0) : '') . '</td>';
+              echo '<td style="padding: 6px; text-align: center; border: 1px solid #0f172a;">' . htmlspecialchars($rem_val) . '</td>';
+              echo '</tr>';
+          }
+          for ($b = 0; $b < $pad_blank_rows; $b++) {
+              echo '<tr><td style="padding: 13px 14px; border: 1px solid #0f172a;">&nbsp;</td><td style="border: 1px solid #0f172a;"></td><td style="border: 1px solid #0f172a;"></td><td style="border: 1px solid #0f172a;"></td><td style="border: 1px solid #0f172a;"></td><td style="border: 1px solid #0f172a;"></td></tr>';
+          }
+      };
+      ?>
       <div style="overflow-x: auto; margin-bottom: 24px;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem; border: 1.5px solid #0f172a;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem; border: 1.5px solid #0f172a; background: #ffffff;">
           <thead>
             <tr>
-              <th rowspan="2" style="padding: 10px 14px; text-align: center; border: 1px solid #0f172a; font-weight: 800;">Learning Areas</th>
-              <th colspan="3" style="padding: 7px; text-align: center; border: 1px solid #0f172a; font-weight: 800;">TERM</th>
-              <th rowspan="2" style="padding: 8px 10px; text-align: center; border: 1px solid #0f172a; width: 92px; font-weight: 800;">Final<br>Grade</th>
-              <th rowspan="2" style="padding: 8px 10px; text-align: center; border: 1px solid #0f172a; width: 110px; font-weight: 800;">Remarks</th>
+              <th rowspan="2" style="padding: 10px 14px; text-align: center; border: 1px solid #0f172a; font-weight: 800; background: #ffffff;">Learning Areas</th>
+              <th colspan="3" style="padding: 7px; text-align: center; border: 1px solid #0f172a; font-weight: 800; background: #ffffff;">TERM</th>
+              <th rowspan="2" style="padding: 8px 10px; text-align: center; border: 1px solid #0f172a; width: 92px; font-weight: 800; background: #ffffff;">Final<br>Grade</th>
+              <th rowspan="2" style="padding: 8px 10px; text-align: center; border: 1px solid #0f172a; width: 110px; font-weight: 800; background: #ffffff;">Remarks</th>
             </tr>
             <tr>
-              <th style="padding: 6px; text-align: center; border: 1px solid #0f172a; width: 62px; font-weight: 800;">1</th>
-              <th style="padding: 6px; text-align: center; border: 1px solid #0f172a; width: 62px; font-weight: 800;">2</th>
-              <th style="padding: 6px; text-align: center; border: 1px solid #0f172a; width: 62px; font-weight: 800;">3</th>
+              <th style="padding: 6px; text-align: center; border: 1px solid #0f172a; width: 62px; font-weight: 800; background: #ffffff;">1</th>
+              <th style="padding: 6px; text-align: center; border: 1px solid #0f172a; width: 62px; font-weight: 800; background: #ffffff;">2</th>
+              <th style="padding: 6px; text-align: center; border: 1px solid #0f172a; width: 62px; font-weight: 800; background: #ffffff;">3</th>
             </tr>
           </thead>
           <tbody>
-            <?php if (!empty($core_grades)): ?>
-              <tr>
-                <td style="padding: 7px 14px; border: 1px solid #0f172a; font-weight: 800; text-align: center;">Core Subjects:</td>
-                <td style="border: 1px solid #0f172a;"></td>
-                <td style="border: 1px solid #0f172a;"></td>
-                <td style="border: 1px solid #0f172a;"></td>
-                <td style="border: 1px solid #0f172a;"></td>
-                <td style="border: 1px solid #0f172a;"></td>
-              </tr>
-              <?php foreach ($core_grades as $row): ?>
-                <tr>
-                  <td style="padding: 7px 14px; border: 1px solid #0f172a;"><?= htmlspecialchars($row['subject_name']) ?></td>
-                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a;"><?= ($row['q1'] !== null) ? number_format($row['q1'], 0) : '' ?></td>
-                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a;"><?= ($row['q2'] !== null) ? number_format($row['q2'], 0) : '' ?></td>
-                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a;"><?= ($row['q3'] !== null) ? number_format($row['q3'], 0) : '' ?></td>
-                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a; font-weight: 700;"><?= ($row['final_grade'] !== null) ? number_format($row['final_grade'], 0) : '' ?></td>
-                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a;"><?= ($row['final_grade'] !== null && !empty($row['remarks'])) ? htmlspecialchars($row['remarks']) : '' ?></td>
-                </tr>
-              <?php endforeach; ?>
-            <?php endif; ?>
-
-            <?php if (!empty($elective_grades)): ?>
-              <tr>
-                <td style="padding: 7px 14px; border: 1px solid #0f172a; font-weight: 800; text-align: center;">Elective Subjects:</td>
-                <td style="border: 1px solid #0f172a;"></td>
-                <td style="border: 1px solid #0f172a;"></td>
-                <td style="border: 1px solid #0f172a;"></td>
-                <td style="border: 1px solid #0f172a;"></td>
-                <td style="border: 1px solid #0f172a;"></td>
-              </tr>
-              <?php foreach ($elective_grades as $row): ?>
-                <tr>
-                  <td style="padding: 7px 14px; border: 1px solid #0f172a;"><?= htmlspecialchars($row['subject_name']) ?></td>
-                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a;"><?= ($row['q1'] !== null) ? number_format($row['q1'], 0) : '' ?></td>
-                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a;"><?= ($row['q2'] !== null) ? number_format($row['q2'], 0) : '' ?></td>
-                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a;"><?= ($row['q3'] !== null) ? number_format($row['q3'], 0) : '' ?></td>
-                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a; font-weight: 700;"><?= ($row['final_grade'] !== null) ? number_format($row['final_grade'], 0) : '' ?></td>
-                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a;"><?= ($row['final_grade'] !== null && !empty($row['remarks'])) ? htmlspecialchars($row['remarks']) : '' ?></td>
-                </tr>
-              <?php endforeach; ?>
-            <?php endif; ?>
+            <?php
+              $render_group_rows('Core Subjects', $core_grades, 0);
+              $render_group_rows('Elective Subjects', $elective_grades, 2);
+            ?>
           </tbody>
           <tfoot>
             <tr style="font-weight: 800;">
-              <td colspan="4" style="padding: 9px 14px; border: 1px solid #0f172a; text-align: center; font-size: 0.94rem;">
+              <td colspan="4" style="padding: 8px 14px; border: 1px solid #0f172a; text-align: center; font-size: 0.94rem;">
                 General Average
               </td>
-              <td style="padding: 9px 10px; border: 1px solid #0f172a; text-align: center; font-size: 0.98rem;">
+              <td style="padding: 8px 10px; border: 1px solid #0f172a; text-align: center; font-size: 0.98rem;">
                 <?= ($gwa !== null) ? number_format($gwa, 0) : '' ?>
               </td>
-              <td style="padding: 9px 10px; border: 1px solid #0f172a; text-align: center; font-weight: 800;">
+              <td style="padding: 8px 10px; border: 1px solid #0f172a; text-align: center; font-weight: 800;">
                 <?= ($gwa !== null) ? (($gwa >= 75) ? 'Passed' : 'Failed') : '' ?>
               </td>
             </tr>
@@ -335,14 +338,14 @@ $clean_grade_num = trim(str_ireplace('Grade', '', $student_grade_level));
         </table>
       </div>
 
-      <!-- Official Signatures Block matching TagSci Photo 7 -->
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 28px;">
+      <!-- Official Signatures Block staggered like TagSci Original Form -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 24px; align-items: start;">
         <div>
-          <div style="font-size: 0.92rem; margin-bottom: 22px;">Adviser:</div>
+          <div style="font-size: 0.92rem; margin-bottom: 24px;">Adviser:</div>
           <div style="font-weight: 800; font-size: 0.95rem; text-transform: uppercase;"><?= htmlspecialchars($adviser_name) ?></div>
         </div>
-        <div style="text-align: center;">
-          <div style="font-size: 0.92rem; margin-bottom: 22px;">School Principal</div>
+        <div style="text-align: center; padding-top: 30px;">
+          <div style="font-size: 0.92rem; margin-bottom: 24px;">School Principal</div>
           <div style="font-weight: 800; font-size: 0.95rem; text-transform: uppercase;">DONALD S. BRUNO</div>
         </div>
       </div>

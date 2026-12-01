@@ -72,6 +72,24 @@ if ($is_hostinger) {
     $db_name = "i_adminconnect_db";
 }
 
+if (!function_exists('tagsci_default_subjects')) {
+    /**
+     * Canonical Taguig Science High School Term 1-3 subjects (6 Core + 2 Elective)
+     */
+    function tagsci_default_subjects() {
+        return [
+            ['category' => 'Core Subjects', 'code' => 'EFFCOMM-11', 'name' => 'Effective Communication', 'sample_q1' => 94],
+            ['category' => 'Core Subjects', 'code' => 'MABKOM-11', 'name' => 'Mabisang Komunikasyon', 'sample_q1' => 92],
+            ['category' => 'Core Subjects', 'code' => 'GENMATH-11', 'name' => 'General Mathematics', 'sample_q1' => 91],
+            ['category' => 'Core Subjects', 'code' => 'GENSCI-11', 'name' => 'General Science', 'sample_q1' => 88],
+            ['category' => 'Core Subjects', 'code' => 'LCS-11', 'name' => 'Life and Career Skills', 'sample_q1' => 94],
+            ['category' => 'Core Subjects', 'code' => 'PKLP-11', 'name' => 'Pag-aaral ng Kasaysayan at Lipunang Pilipino', 'sample_q1' => 93],
+            ['category' => 'Elective Subjects', 'code' => 'GENCHEM1-11', 'name' => 'General Chemistry 1', 'sample_q1' => 90],
+            ['category' => 'Elective Subjects', 'code' => 'GENBIO1-11', 'name' => 'General Biology 1', 'sample_q1' => 88],
+        ];
+    }
+}
+
 try {
     $pdo = new PDO("mysql:host={$db_host};dbname={$db_name};charset=utf8mb4", $db_user, $db_pass, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -243,19 +261,34 @@ try {
             $pdo->exec("ALTER TABLE student_grades ADD COLUMN student_sex VARCHAR(15) DEFAULT NULL AFTER student_age");
         } catch (Exception $e) {}
 
+        // One-time migration: convert legacy Faculty Adviser sample subjects to official TagSci Term 1-3 subjects
+        if (!file_exists(__DIR__ . '/.tagsci_subjects_v2_migrated')) {
+            try {
+                $legacy_map = [
+                    'OCC-11' => ['cat' => 'Core Subjects', 'code' => 'EFFCOMM-11', 'name' => 'Effective Communication', 'q1' => 94],
+                    'KPWKP-11' => ['cat' => 'Core Subjects', 'code' => 'MABKOM-11', 'name' => 'Mabisang Komunikasyon', 'q1' => 92],
+                    'GENMATH-11' => ['cat' => 'Core Subjects', 'code' => 'GENMATH-11', 'name' => 'General Mathematics', 'q1' => 91],
+                    'ELS-11' => ['cat' => 'Core Subjects', 'code' => 'GENSCI-11', 'name' => 'General Science', 'q1' => 88],
+                    'PERDEV-11' => ['cat' => 'Core Subjects', 'code' => 'LCS-11', 'name' => 'Life and Career Skills', 'q1' => 94],
+                    'UCSP-11' => ['cat' => 'Core Subjects', 'code' => 'PKLP-11', 'name' => 'Pag-aaral ng Kasaysayan at Lipunang Pilipino', 'q1' => 93],
+                    'PEH-11' => ['cat' => 'Elective Subjects', 'code' => 'GENCHEM1-11', 'name' => 'General Chemistry 1', 'q1' => 90],
+                    'ETECH-11' => ['cat' => 'Elective Subjects', 'code' => 'GENBIO1-11', 'name' => 'General Biology 1', 'q1' => 88],
+                ];
+                $mig_stmt = $pdo->prepare("UPDATE IGNORE student_grades 
+                    SET subject_category = ?, subject_code = ?, subject_name = ?, school_year = '2026-2027', semester = 'Term 1-3 (SY)',
+                        q1 = ?, q2 = NULL, q3 = NULL, q4 = NULL, final_grade = NULL, remarks = '', teacher_name = 'ROLDAN DUMALAGAN'
+                    WHERE teacher_name = 'Faculty Adviser' AND semester = '1st Semester' AND school_year = '2025-2026' AND subject_code = ? AND q3 IS NULL");
+                foreach ($legacy_map as $old_code => $new_meta) {
+                    $mig_stmt->execute([$new_meta['cat'], $new_meta['code'], $new_meta['name'], $new_meta['q1'], $old_code]);
+                }
+                @file_put_contents(__DIR__ . '/.tagsci_subjects_v2_migrated', date('c'));
+            } catch (Exception $mig_ex) {}
+        }
+
         // Seed initial sample grades if table is empty
         $chk_grades = $pdo->query("SELECT COUNT(*) FROM student_grades");
         if ($chk_grades && (int)$chk_grades->fetchColumn() === 0) {
-            $sample_subjects = [
-                ['sub' => 'Oral Communication in Context', 'code' => 'OCC-11', 'q1' => 88, 'q2' => 90, 'final' => 89, 'rem' => 'Passed'],
-                ['sub' => 'Komunikasyon at Pananaliksik sa Wika at Kulturang Pilipino', 'code' => 'KPWKP-11', 'q1' => 91, 'q2' => 92, 'final' => 92, 'rem' => 'Passed'],
-                ['sub' => 'General Mathematics', 'code' => 'GENMATH-11', 'q1' => 86, 'q2' => 89, 'final' => 88, 'rem' => 'Passed'],
-                ['sub' => 'Earth and Life Science', 'code' => 'ELS-11', 'q1' => 87, 'q2' => 91, 'final' => 89, 'rem' => 'Passed'],
-                ['sub' => 'Personal Development / Pansariling Kaunlaran', 'code' => 'PERDEV-11', 'q1' => 93, 'q2' => 94, 'final' => 94, 'rem' => 'Passed'],
-                ['sub' => 'Understanding Culture, Society and Politics', 'code' => 'UCSP-11', 'q1' => 89, 'q2' => 90, 'final' => 90, 'rem' => 'Passed'],
-                ['sub' => 'Physical Education and Health 1', 'code' => 'PEH-11', 'q1' => 95, 'q2' => 96, 'final' => 96, 'rem' => 'Passed'],
-                ['sub' => 'Empowerment Technologies (E-Tech)', 'code' => 'ETECH-11', 'q1' => 92, 'q2' => 94, 'final' => 93, 'rem' => 'Passed'],
-            ];
+            $sample_subjects = tagsci_default_subjects();
 
             $students_to_seed = [];
             try {
@@ -265,29 +298,29 @@ try {
                         'lrn' => $s['id_number'],
                         'name' => $s['full_name'],
                         'grade' => !empty($s['year_level']) ? $s['year_level'] : 'Grade 11',
-                        'sec' => !empty($s['section']) ? $s['section'] : 'STEM - Einstein'
+                        'sec' => !empty($s['section']) ? $s['section'] : 'NOETHER'
                     ];
                 }
             } catch (Exception $e) {}
 
             if (empty($students_to_seed)) {
                 $students_to_seed[] = [
-                    'lrn' => '136887180001',
-                    'name' => 'Dela Cruz, Juan M.',
+                    'lrn' => '40723170020',
+                    'name' => 'Manahan, Rei Joyce Farrah E.',
                     'grade' => 'Grade 11',
-                    'sec' => 'STEM - Einstein'
+                    'sec' => 'NOETHER'
                 ];
                 $students_to_seed[] = [
                     'lrn' => '136887180002',
-                    'name' => 'Enrico Capistrano',
+                    'name' => 'Dela Cruz, Juan M.',
                     'grade' => 'Grade 11',
-                    'sec' => 'STEM - Einstein'
+                    'sec' => 'NOETHER'
                 ];
             }
 
             $ins_g = $pdo->prepare("INSERT IGNORE INTO student_grades 
-                (lrn, student_name, grade_level, section, school_year, semester, subject_code, subject_name, q1, q2, final_grade, remarks, teacher_name)
-                VALUES (?, ?, ?, ?, '2025-2026', '1st Semester', ?, ?, ?, ?, ?, ?, 'Faculty Adviser')");
+                (lrn, student_name, grade_level, section, school_year, semester, subject_category, subject_code, subject_name, q1, q2, q3, final_grade, remarks, teacher_name)
+                VALUES (?, ?, ?, ?, '2026-2027', 'Term 1-3 (SY)', ?, ?, ?, ?, NULL, NULL, NULL, '', 'ROLDAN DUMALAGAN')");
 
             foreach ($students_to_seed as $stu) {
                 foreach ($sample_subjects as $sub) {
@@ -296,12 +329,10 @@ try {
                         $stu['name'],
                         $stu['grade'],
                         $stu['sec'],
+                        $sub['category'],
                         $sub['code'],
-                        $sub['sub'],
-                        $sub['q1'],
-                        $sub['q2'],
-                        $sub['final'],
-                        $sub['rem']
+                        $sub['name'],
+                        $sub['sample_q1']
                     ]);
                 }
             }

@@ -248,7 +248,10 @@ function renderTrackerContent(req) {
             ${req.pickupDate} <span style="font-size: 0.88rem; font-weight: 600; color: #3b82f6;">(${req.pickupDay || ''})</span>
           </div>
           <div style="font-size: 0.8rem; color: #1e40af; margin-top: 3px;">
-            📍 Office of the Registrar &bull; Ipakita ang SF10/Form 137 Claim Stub sa pag-claim
+            📍 Office of the Registrar &bull; Campus Hours (7:00 AM &ndash; 4:00 PM) &bull; Ipakita ang SF10/Form 137 Claim Stub sa pag-claim
+          </div>
+          <div style="font-size: 0.78rem; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 5px 9px; margin-top: 6px; font-weight: 600;">
+            👔 Paalala: Magsuot ng proper attire para sa school (huwag magsuot ng shorts o pambahay).
           </div>
         </div>
         <a href="claim_slip.php?ref=${encodeURIComponent(req.id)}" target="_blank" class="btn-primary-cta" style="background: #1d4ed8; padding: 9px 18px; font-size: 0.86rem; font-weight: 700; text-decoration: none; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(29, 78, 216, 0.25);">
@@ -258,7 +261,7 @@ function renderTrackerContent(req) {
     ` : ((req.requestCode === 'F137') ? `
       <div style="margin-top: 12px; text-align: right;">
         <a href="claim_slip.php?ref=${encodeURIComponent(req.id)}" target="_blank" style="font-size: 0.84rem; font-weight: 700; color: #4338ca; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;">
-          <span>🎫</span> <span>View / Print SF10 Claim Stub ↗</span>
+          <span>🎫</span> <span>View SF10 Claim Stub (View-Only) ↗</span>
         </a>
       </div>
     ` : (!isRejected ? `

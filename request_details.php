@@ -118,8 +118,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             log_audit_action($pdo, $user_name, $actor_role, "Scheduled Form 137 pickup date for Request {$req['tracking_number']} to {$formatted_pickup}");
 
             // Insert Notification for User
-            $notif_msg = "Your request for {$req['request_type_name']} ({$req['tracking_number']}) has been scheduled for release on {$formatted_pickup}. Please bring your official Claim Slip and School ID to the Registrar's Office.";
-            $stmt_notif = $pdo->prepare("INSERT INTO notifications (user_id, request_id, title, message, location) VALUES (?, ?, ?, ?, 'Registrar\'s Office')");
+            $notif_msg = "Your request for {$req['request_type_name']} ({$req['tracking_number']}) has been scheduled for release on {$formatted_pickup}. Please bring your official Claim Slip and School ID to the Office of the Registrar. Paalala: Magsuot ng proper attire para sa school (huwag magsuot ng shorts o pambahay).";
+            $stmt_notif = $pdo->prepare("INSERT INTO notifications (user_id, request_id, title, message, location) VALUES (?, ?, ?, ?, 'Office of the Registrar')");
             $stmt_notif->execute([$req['user_id'], $req['tracking_number'], "Pickup Scheduled: {$req['tracking_number']}", $notif_msg]);
 
             // Send Real-Time Email Notification
@@ -132,7 +132,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $req['tracking_number'],
                         $req['request_type_name'],
                         $req['status'],
-                        "Your document pickup has been scheduled on {$formatted_pickup}. Please view and present your official Claim Slip upon claiming at the Registrar's Office.",
+                        "Your document pickup has been scheduled on {$formatted_pickup}. Please view and present your official Claim Slip upon claiming at the Office of the Registrar. Paalala: Magsuot ng proper attire para sa school (huwag magsuot ng shorts o pambahay).",
                         'Office of the Registrar'
                     );
                     if ($m_res['success']) {
@@ -155,7 +155,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!empty($pickup_date_input) && strtotime($pickup_date_input)) {
                 $pickup_date_val = date('Y-m-d', strtotime($pickup_date_input));
                 $formatted_pickup = date('F j, Y (l)', strtotime($pickup_date_input));
-                $pickup_schedule_text = " Scheduled pickup date: {$formatted_pickup}. Please present your official Claim Slip at the Registrar's Office.";
+                $pickup_schedule_text = " Scheduled pickup date: {$formatted_pickup}. Please present your official Claim Slip at the Office of the Registrar and wear proper school attire (no shorts or pambahay).";
             }
 
             $remarks_text = 'Document is ready for release.' . $pickup_schedule_text;
@@ -175,8 +175,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             // Insert Notification for User
             try {
-                $notif_msg = "Your request for {$req['request_type_name']} has been approved and marked Ready for Release by the Office of the Registrar." . ($pickup_date_val ? " Scheduled pickup date: " . date('F j, Y', strtotime($pickup_date_val)) . ". Please view and present your Claim Slip upon claiming." : " Please proceed to the Registrar's Office to claim your document.");
-                $stmt_notif = $pdo->prepare("INSERT INTO notifications (user_id, request_id, title, message, location) VALUES (?, ?, ?, ?, 'Registrar\'s Office')");
+                $notif_msg = "Your request for {$req['request_type_name']} has been approved and marked Ready for Release by the Office of the Registrar." . ($pickup_date_val ? " Scheduled pickup date: " . date('F j, Y', strtotime($pickup_date_val)) . ". Please view and present your Claim Slip upon claiming." : " Please proceed to the Office of the Registrar to claim your document.") . " Paalala: Magsuot ng proper attire para sa school (huwag magsuot ng shorts o pambahay).";
+                $stmt_notif = $pdo->prepare("INSERT INTO notifications (user_id, request_id, title, message, location) VALUES (?, ?, ?, ?, 'Office of the Registrar')");
                 $stmt_notif->execute([$req['user_id'], $req['tracking_number'], "Request {$req['tracking_number']} Ready for Release", $notif_msg]);
             } catch (Exception $ne) {
                 error_log("Failed to insert ready notification: " . $ne->getMessage());
@@ -186,7 +186,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $mail_info = '';
             if (!empty($req['requester_email'])) {
                 try {
-                    $email_body = "Your request has been approved and marked Ready for Release." . ($pickup_date_val ? " Scheduled Pickup Date: " . date('F j, Y (l)', strtotime($pickup_date_val)) . ". Please present your official Claim Slip at the Registrar's Office." : " Please proceed to the Registrar's Office to claim your document.");
+                    $email_body = "Your request has been approved and marked Ready for Release." . ($pickup_date_val ? " Scheduled Pickup Date: " . date('F j, Y (l)', strtotime($pickup_date_val)) . ". Please present your official Claim Slip at the Office of the Registrar." : " Please proceed to the Office of the Registrar to claim your document.") . " Please wear proper attire for school (do not wear shorts or pambahay / house clothes).";
                     $m_res = send_request_status_email(
                         $req['requester_email'],
                         $req['full_name'],
@@ -588,7 +588,10 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
                 <?= date('F j, Y', strtotime($req['pickup_date'])) ?> <span style="font-size: 0.9rem; font-weight: 600; color: #3b82f6;">(<?= date('l', strtotime($req['pickup_date'])) ?>)</span>
               </div>
               <div style="font-size: 0.8rem; color: #64748b; margin-top: 2px;">
-                📍 Window 1 / Window 2 &bull; Office of the Registrar &bull; Campus Hours (7:00 AM &ndash; 4:00 PM)
+                📍 Office of the Registrar &bull; Campus Hours (7:00 AM &ndash; 4:00 PM)
+              </div>
+              <div style="font-size: 0.78rem; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 4px 10px; margin-top: 6px; font-weight: 600; display: inline-block;">
+                👔 Paalala: Magsuot ng proper attire para sa school (huwag magsuot ng shorts o pambahay).
               </div>
             </div>
           </div>
@@ -676,8 +679,9 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
   <!-- Document Claiming Advisory Panel -->
   <div class="requirements-panel" style="background: #f0fdf4; border-color: #bbf7d0; margin-bottom: 25px;">
     <div style="font-weight: 700; color: #166534;">Document Claiming Advisory</div>
-    <div style="font-size: 0.88rem; color: #166534; margin-top: 4px;">
-      The <?= strtolower($req['requester_role']) ?> can claim the physical copy of the document directly at the Registrar's Office during campus hours (7:00 AM &ndash; 4:00 PM). Please present a valid School ID upon claiming.
+    <div style="font-size: 0.88rem; color: #166534; margin-top: 4px; line-height: 1.55;">
+      The <?= strtolower($req['requester_role']) ?> can claim the physical copy of the document directly at the <strong>Office of the Registrar</strong> during campus hours (7:00 AM &ndash; 4:00 PM). Please present a valid School ID upon claiming.<br>
+      <span style="color: #92400e; font-weight: 700;">👔 Paalala sa Pananamit:</span> Magsuot ng proper attire para sa school (huwag magsuot ng shorts o damit-pambahay sa pagpasok sa campus).
     </div>
   </div>
 

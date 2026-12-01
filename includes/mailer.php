@@ -425,7 +425,7 @@ function send_request_status_email($to_email, $recipient_name, $tracking_number,
       ' . ($status === 'Ready for Release' ? '
       <div style="background: #f0fdf4; border: 1.5px solid #22c55e; padding: 14px 16px; border-radius: 8px; font-size: 13px; color: #15803d; margin-bottom: 16px; line-height: 1.5;">
         🎉 <strong>Ready for Pick-Up:</strong><br>
-        Your document has been prepared. Please proceed to the <strong>' . htmlspecialchars($location ?: "Office of the Registrar") . '</strong> to claim your document. No fee required. Please wear proper school attire upon entering campus (do not wear shorts or pambahay / house clothes).
+        Your document has been prepared. Please proceed to the <strong>' . htmlspecialchars($location ?: "Office of the Registrar") . '</strong> to claim your document. No fee required.<br><br><strong>Note: PLEASE OBSERVE PROPER DRESS CODE</strong><br>No ID, No Entry. Strictly no sleeveless tops, shorts, ripped jeans, or slippers inside the campus.
       </div>' : '') . '
 
       <div style="text-align: center; margin-top: 24px;">

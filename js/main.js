@@ -250,8 +250,9 @@ function renderTrackerContent(req) {
           <div style="font-size: 0.8rem; color: #1e40af; margin-top: 3px;">
             📍 Office of the Registrar &bull; Campus Hours (7:00 AM &ndash; 4:00 PM) &bull; Ipakita ang SF10/Form 137 Claim Stub sa pag-claim
           </div>
-          <div style="font-size: 0.78rem; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 5px 9px; margin-top: 6px; font-weight: 600;">
-            👔 Paalala: Magsuot ng proper attire para sa school (huwag magsuot ng shorts o pambahay).
+          <div style="font-size: 0.78rem; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 6px 10px; margin-top: 6px; font-weight: 600; line-height: 1.4;">
+            <strong>Note: PLEASE OBSERVE PROPER DRESS CODE</strong><br>
+            No ID, No Entry. Strictly no sleeveless tops, shorts, ripped jeans, or slippers inside the campus.
           </div>
         </div>
         <a href="claim_slip.php?ref=${encodeURIComponent(req.id)}" target="_blank" class="btn-primary-cta" style="background: #1d4ed8; padding: 9px 18px; font-size: 0.86rem; font-weight: 700; text-decoration: none; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(29, 78, 216, 0.25);">

@@ -337,7 +337,7 @@ foreach ($allAnnouncements as $ann) {
             <span class="faq-toggle-icon">&plus;</span>
           </div>
           <div class="faq-answer">
-            Please present your valid <strong>School ID</strong> or official student/faculty credentials at the <strong>Office of the Registrar</strong>. If an authorized representative will claim on your behalf, they must present a signed authorization letter and a valid ID. <strong>Paalala:</strong> Magsuot ng proper attire para sa school kapag pupunta sa campus (bawal ang shorts o pambahay).
+            Please present your valid <strong>School ID</strong> or official student/faculty credentials at the <strong>Office of the Registrar</strong>. If an authorized representative will claim on your behalf, they must present a signed authorization letter and a valid ID. <strong>Note: PLEASE OBSERVE PROPER DRESS CODE</strong> &mdash; No ID, No Entry. Strictly no sleeveless tops, shorts, ripped jeans, or slippers inside the campus.
           </div>
         </div>
 

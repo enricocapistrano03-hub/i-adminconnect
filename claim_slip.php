@@ -420,7 +420,7 @@ $processed_by_str = !empty($req['processed_by']) ? $req['processed_by'] : 'Pendi
       🎫 <strong>Registrar / Admin Copy:</strong> Maaari ninyong i-edit direkta ang anumang field kung kinakailangan o i-click ang <strong>Print Claim Stub</strong> para sa hard copy.
     <?php else: ?>
       🔒 <strong>TagSci SF10 / Form 137 Claim Stub (View Only):</strong> Puro pagtingin (View-Only) lamang ito base sa patakaran ng School Head. <strong>Ipinagbabawal ang pag-print o pag-screenshot.</strong> Ipakita lamang ang portal screen na ito sa <strong>Office of the Registrar</strong> kasama ang inyong Valid ID pagdating ng nakatakdang <strong>Release Date</strong>.<br>
-      <span style="color: #92400e; font-weight: 700; display: inline-block; margin-top: 4px;">👔 Paalala: Magsuot ng proper attire para sa school sa pag-claim (huwag magsuot ng shorts o pambahay).</span>
+      <span style="color: #92400e; font-weight: 700; display: inline-block; margin-top: 5px; line-height: 1.4;">Note: PLEASE OBSERVE PROPER DRESS CODE<br>No ID, No Entry. Strictly no sleeveless tops, shorts, ripped jeans, or slippers inside the campus.</span>
     <?php endif; ?>
   </div>
 
@@ -484,7 +484,7 @@ $processed_by_str = !empty($req['processed_by']) ? $req['processed_by'] : 'Pendi
     <div class="stub-bottom-row">
       <div class="stub-note-boxed">
         <strong>Note:</strong> Release date will automatically be moved to the nearest working day in case of holiday/suspension.<br>
-        <span style="display: inline-block; margin-top: 3px;">Please wear proper school attire when claiming at the Office of the Registrar (no shorts or pambahay).</span>
+        <span style="display: inline-block; margin-top: 4px;"><strong>Note: PLEASE OBSERVE PROPER DRESS CODE</strong><br>No ID, No Entry. Strictly no sleeveless tops, shorts, ripped jeans, or slippers inside the campus.</span>
       </div>
       <div class="processed-block">
         <div class="processed-title">Processed by:</div>

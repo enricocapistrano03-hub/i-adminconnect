@@ -248,20 +248,26 @@ function renderTrackerContent(req) {
             ${req.pickupDate} <span style="font-size: 0.88rem; font-weight: 600; color: #3b82f6;">(${req.pickupDay || ''})</span>
           </div>
           <div style="font-size: 0.8rem; color: #1e40af; margin-top: 3px;">
-            📍 Office of the Registrar &bull; Ipakita ang Claim Slip sa Releasing Window
+            📍 Office of the Registrar &bull; Ipakita ang SF10/Form 137 Claim Stub sa pag-claim
           </div>
         </div>
         <a href="claim_slip.php?ref=${encodeURIComponent(req.id)}" target="_blank" class="btn-primary-cta" style="background: #1d4ed8; padding: 9px 18px; font-size: 0.86rem; font-weight: 700; text-decoration: none; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(29, 78, 216, 0.25);">
-          <span>🎫</span> <span>View Claim Slip ↗</span>
+          <span>🎫</span> <span>View Claim Stub ↗</span>
         </a>
       </div>
-    ` : ((req.status === 'Ready for Release' || req.status === 'Processing') ? `
+    ` : ((req.requestCode === 'F137') ? `
       <div style="margin-top: 12px; text-align: right;">
         <a href="claim_slip.php?ref=${encodeURIComponent(req.id)}" target="_blank" style="font-size: 0.84rem; font-weight: 700; color: #4338ca; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;">
-          <span>🎫</span> <span>View / Print Official Claim Slip ↗</span>
+          <span>🎫</span> <span>View / Print SF10 Claim Stub ↗</span>
         </a>
       </div>
-    ` : '')}
+    ` : (!isRejected ? `
+      <div style="margin-top: 12px; text-align: right;">
+        <a href="document_preview.php?ref=${encodeURIComponent(req.id)}" target="_blank" style="font-size: 0.84rem; font-weight: 700; color: #0284c7; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;">
+          <span>📄</span> <span>View Digital Draft Preview (View-Only) ↗</span>
+        </a>
+      </div>
+    ` : ''))}
 
     ${(req.canEdit || req.status === 'Returned for Revision') ? `
       <div id="revision-container" style="margin-top: 15px; padding: 14px 16px; background: #fffbeb; border: 1.5px solid #f59e0b; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">

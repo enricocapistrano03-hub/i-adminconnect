@@ -92,12 +92,19 @@ try {
         }
     }
 
-    // Auto-migrate pickup_date column in requests table
+    // Auto-migrate pickup_date, structured_data, edited_document_html, and processed_by columns in requests table
     try {
         $pdo->exec("ALTER TABLE requests ADD COLUMN pickup_date DATE NULL DEFAULT NULL AFTER stage4_time");
-    } catch (Exception $e) {
-        // Silently ignore if already migrated
-    }
+    } catch (Exception $e) {}
+    try {
+        $pdo->exec("ALTER TABLE requests ADD COLUMN structured_data LONGTEXT NULL AFTER additional_notes");
+    } catch (Exception $e) {}
+    try {
+        $pdo->exec("ALTER TABLE requests ADD COLUMN edited_document_html LONGTEXT NULL AFTER structured_data");
+    } catch (Exception $e) {}
+    try {
+        $pdo->exec("ALTER TABLE requests ADD COLUMN processed_by VARCHAR(255) NULL DEFAULT NULL AFTER pickup_date");
+    } catch (Exception $e) {}
 
     // Auto-migrate status enum to support 'Completed'
     try {

@@ -111,8 +111,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pickup_date_val = date('Y-m-d', strtotime($pickup_date_input));
             $formatted_pickup = date('F j, Y (l)', strtotime($pickup_date_input));
 
-            $pdo->prepare("UPDATE requests SET pickup_date = ? WHERE id = ?")->execute([$pickup_date_val, $req_id]);
+            $pdo->prepare("UPDATE requests SET pickup_date = ?, processed_by = ? WHERE id = ?")->execute([$pickup_date_val, $user_name, $req_id]);
             $req['pickup_date'] = $pickup_date_val;
+            $req['processed_by'] = $user_name;
 
             log_audit_action($pdo, $user_name, $actor_role, "Scheduled Form 137 pickup date for Request {$req['tracking_number']} to {$formatted_pickup}");
 
@@ -159,15 +160,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $remarks_text = 'Document is ready for release.' . $pickup_schedule_text;
             if ($pickup_date_val) {
-                $update_sql = "UPDATE requests SET status = 'Ready for Release', current_stage = 3, stage3_time = ?, remarks = ?, pickup_date = ? WHERE id = ?";
+                $update_sql = "UPDATE requests SET status = 'Ready for Release', current_stage = 3, stage3_time = ?, remarks = ?, pickup_date = ?, processed_by = ? WHERE id = ?";
                 $stmt = $pdo->prepare($update_sql);
-                $stmt->execute([$now_str, $remarks_text, $pickup_date_val, $req_id]);
+                $stmt->execute([$now_str, $remarks_text, $pickup_date_val, $user_name, $req_id]);
                 $req['pickup_date'] = $pickup_date_val;
             } else {
-                $update_sql = "UPDATE requests SET status = 'Ready for Release', current_stage = 3, stage3_time = ?, remarks = ? WHERE id = ?";
+                $update_sql = "UPDATE requests SET status = 'Ready for Release', current_stage = 3, stage3_time = ?, remarks = ?, processed_by = ? WHERE id = ?";
                 $stmt = $pdo->prepare($update_sql);
-                $stmt->execute([$now_str, $remarks_text, $req_id]);
+                $stmt->execute([$now_str, $remarks_text, $user_name, $req_id]);
             }
+            $req['processed_by'] = $user_name;
 
             log_audit_action($pdo, $user_name, $actor_role, "Approved Request {$req['tracking_number']} ({$req['request_type_name']}) - Ready for Release" . ($pickup_date_val ? " (Scheduled Pickup: {$pickup_date_val})" : ""));
 
@@ -212,9 +214,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($is_good_moral && $req_guidance_hold) {
             $error_alert = "Action Blocked: Student {$req['full_name']} has an Active Guidance Disciplinary Hold (\"" . htmlspecialchars($req_guidance_hold['case_title']) . "\"). Good Moral Certificate cannot be released or completed until cleared by the Guidance Office.";
         } else {
-            $update_sql = "UPDATE requests SET status = 'Completed', current_stage = 4, stage4_time = ?, remarks = 'Document released and transaction successfully completed.' WHERE id = ?";
+            $update_sql = "UPDATE requests SET status = 'Completed', current_stage = 4, stage4_time = ?, processed_by = COALESCE(processed_by, ?), remarks = 'Document released and transaction successfully completed.' WHERE id = ?";
             $stmt = $pdo->prepare($update_sql);
-            $stmt->execute([$now_str, $req_id]);
+            $stmt->execute([$now_str, $user_name, $req_id]);
 
             // Immediately log audit trail so it is guaranteed to be recorded!
             log_audit_action($pdo, $user_name, $actor_role, "Marked Request {$req['tracking_number']} ({$req['request_type_name']}) as Completed");
@@ -720,6 +722,12 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
       <?php endif; ?>
 
       <button type="button" class="btn-action-reject" onclick="openRejectModal()">Reject</button>
+    <?php endif; ?>
+
+    <?php if (!$is_f137 && $req['status'] !== 'Rejected'): ?>
+      <a href="document_preview.php?ref=<?= urlencode($req['tracking_number']) ?>" target="_blank" class="btn-primary-cta" style="background: #0284c7; padding: 10px 18px; font-size: 0.9rem; font-weight: 700; text-decoration: none; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25);">
+        <span>📄</span> <span>Review &amp; Edit Document Draft ↗</span>
+      </a>
     <?php endif; ?>
 
     <a href="<?= $back_url ?>" class="btn-action-back" style="text-decoration: none; display: inline-flex; align-items: center;">Back</a>

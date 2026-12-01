@@ -58,6 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $copies = max(1, min(10, (int)$raw_copies));
     $purpose = trim($_POST['purpose'] ?? '');
     $notes = trim($_POST['notes'] ?? '');
+    $structured_data = null;
 
     // Strict validation for copies (digits only between 1 and 10)
     if (!preg_match('/^[0-9]+$/', (string)$raw_copies) || (int)$raw_copies < 1 || (int)$raw_copies > 10) {
@@ -87,6 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Special validation & processing for Certificate of Employment (COE) and Service Record (SR)
     if (empty($error_msg) && ($doc_code === 'COE' || $doc_code === 'SR')) {
+        $emp_salutation = trim($_POST['emp_salutation'] ?? 'Mr.');
         $emp_full_name = trim($_POST['emp_full_name'] ?? '');
         $emp_number = trim($_POST['emp_number'] ?? '');
         $emp_position = trim($_POST['emp_position'] ?? '');
@@ -106,8 +108,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $purpose = $emp_purpose;
 
+            $structured_data = [
+                'type' => $doc_code,
+                'salutation' => $emp_salutation,
+                'full_name' => $emp_full_name,
+                'emp_number' => $emp_number,
+                'position' => $emp_position,
+                'salary_grade' => $emp_salary_grade,
+                'step' => $emp_step,
+                'date_hired' => $emp_date_hired,
+                'purpose' => $emp_purpose,
+                'with_compensation' => $emp_with_comp,
+                'notes' => $emp_notes
+            ];
+
             if ($doc_code === 'COE') {
                 $coe_summary = "[Certificate of Employment (COE) Details]\n"
+                    . "• Title / Salutation: " . $emp_salutation . "\n"
                     . "• Full Name: " . $emp_full_name . "\n"
                     . "• Employee Number: " . $emp_number . "\n"
                     . "• Position: " . $emp_position . "\n"
@@ -121,6 +138,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 // Service Record (SR) - Excludes With Compensation as requested
                 $sr_summary = "[Service Record (SR) Details]\n"
+                    . "• Title / Salutation: " . $emp_salutation . "\n"
                     . "• Full Name: " . $emp_full_name . "\n"
                     . "• Employee Number: " . $emp_number . "\n"
                     . "• Position: " . $emp_position . "\n"
@@ -134,26 +152,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // Special validation & processing for Certificate of Rating (CR) - 3-Year Performance Ratings
+    // Special validation & processing for Certificate of Rating (CR) - 2 or 3-Year IPCRF Performance Ratings
     if (empty($error_msg) && $doc_code === 'CR') {
-        $sy1 = trim($_POST['sy_year_1'] ?? '2022–2023');
-        $sy2 = trim($_POST['sy_year_2'] ?? '2023–2024');
-        $sy3 = trim($_POST['sy_year_3'] ?? '2024–2025');
+        $cr_salutation = trim($_POST['cr_salutation'] ?? 'Ms.');
+        $cr_full_name = trim($_POST['cr_full_name'] ?? $user_name);
+        $cr_position = trim($_POST['cr_position'] ?? 'Teacher I');
+        $cr_years_count = (int)($_POST['cr_years_count'] ?? 3);
+        if (!in_array($cr_years_count, [2, 3])) $cr_years_count = 3;
+
+        $sy1 = trim($_POST['sy_year_1'] ?? '2025-2026');
+        $sy2 = trim($_POST['sy_year_2'] ?? '2024-2025');
+        $sy3 = trim($_POST['sy_year_3'] ?? '2023-2024');
         $r1 = (float)($_POST['rating_year_1'] ?? 0);
         $r2 = (float)($_POST['rating_year_2'] ?? 0);
         $r3 = (float)($_POST['rating_year_3'] ?? 0);
 
-        if ($r1 <= 0 || $r2 <= 0 || $r3 <= 0 || $r1 > 5.00 || $r2 > 5.00 || $r3 > 5.00) {
-            $error_msg = 'Please enter valid numerical rating grades between 1.00 and 5.00 for all three (3) School Years (e.g. 4.32, 4.38, 4.40).';
-        } else {
-            $avg_rating = round(($r1 + $r2 + $r3) / 3, 2);
-            $adjectival = ($avg_rating >= 4.50) ? 'Outstanding' : (($avg_rating >= 3.50) ? 'Very Satisfactory' : 'Satisfactory');
+        $valid_2 = ($r1 >= 1.000 && $r1 <= 5.000 && $r2 >= 1.000 && $r2 <= 5.000);
+        $valid_3 = ($valid_2 && $r3 >= 1.000 && $r3 <= 5.000);
 
-            $rating_summary = "[3-Year Performance Ratings]\n"
-                . "• SY {$sy1}: " . number_format($r1, 2) . "\n"
-                . "• SY {$sy2}: " . number_format($r2, 2) . "\n"
-                . "• SY {$sy3}: " . number_format($r3, 2) . "\n"
-                . "• 3-Year Average: " . number_format($avg_rating, 2) . " ({$adjectival})";
+        if (($cr_years_count === 2 && !$valid_2) || ($cr_years_count === 3 && !$valid_3)) {
+            $error_msg = "Please enter valid numerical rating grades between 1.000 and 5.000 (up to 3 decimal places, e.g. 4.465) for all {$cr_years_count} School Years.";
+        } else {
+            $get_ipcrf_desc = function($val) {
+                if ($val >= 4.500) return 'Outstanding';
+                if ($val >= 3.500) return 'Very Satisfactory';
+                if ($val >= 2.500) return 'Satisfactory';
+                if ($val >= 1.500) return 'Unsatisfactory';
+                return 'Poor';
+            };
+
+            $ratings_list = [
+                ['sy' => $sy1, 'score' => number_format($r1, 3), 'desc' => $get_ipcrf_desc($r1)],
+                ['sy' => $sy2, 'score' => number_format($r2, 3), 'desc' => $get_ipcrf_desc($r2)]
+            ];
+            if ($cr_years_count === 3) {
+                $ratings_list[] = ['sy' => $sy3, 'score' => number_format($r3, 3), 'desc' => $get_ipcrf_desc($r3)];
+                $avg_rating = round(($r1 + $r2 + $r3) / 3, 3);
+            } else {
+                $avg_rating = round(($r1 + $r2) / 2, 3);
+            }
+            $adjectival = $get_ipcrf_desc($avg_rating);
+
+            $structured_data = [
+                'type' => 'CR',
+                'salutation' => $cr_salutation,
+                'full_name' => $cr_full_name,
+                'position' => $cr_position,
+                'years_count' => $cr_years_count,
+                'ratings' => $ratings_list,
+                'average' => number_format($avg_rating, 3),
+                'adjectival' => $adjectival
+            ];
+
+            $rating_summary = "[{$cr_years_count}-Year IPCRF Performance Ratings]\n"
+                . "• Faculty: {$cr_salutation} {$cr_full_name} ({$cr_position})\n"
+                . "• SY {$sy1}: " . number_format($r1, 3) . " (" . $get_ipcrf_desc($r1) . ")\n"
+                . "• SY {$sy2}: " . number_format($r2, 3) . " (" . $get_ipcrf_desc($r2) . ")\n"
+                . ($cr_years_count === 3 ? "• SY {$sy3}: " . number_format($r3, 3) . " (" . $get_ipcrf_desc($r3) . ")\n" : "")
+                . "• Average: " . number_format($avg_rating, 3) . " ({$adjectival})";
 
             $notes = empty($notes) ? $rating_summary : $rating_summary . "\n\nAdditional Notes: " . $notes;
         }
@@ -164,6 +220,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $recent_sec = trim($_POST['f137_recent_section'] ?? '');
         $grad_yr = trim($_POST['f137_year_graduated'] ?? '');
         $trans_school = trim($_POST['f137_transferee_school'] ?? '');
+        $f137_course = trim($_POST['f137_course'] ?? '');
 
         // Handle "Others" or custom transferee school selection
         if ($trans_school === 'Others (Not in Top 100 List / Please specify below)' || $trans_school === 'Others' || stripos($trans_school, 'Others') !== false) {
@@ -184,10 +241,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ((int)$grad_yr < 1970 || (int)$grad_yr > ((int)date('Y') + 2)) {
                 $error_msg = 'Year Graduated / Last SY must be between 1970 and ' . ((int)date('Y') + 2) . '.';
             } else {
+                $structured_data = [
+                    'type' => 'F137',
+                    'full_name' => $user_name,
+                    'recent_section' => $recent_sec,
+                    'year_graduated' => $grad_yr,
+                    'transferee_school' => $trans_school,
+                    'course' => $f137_course
+                ];
+
                 $f137_summary = "[Form 137 Student Records Info]\n"
                     . "• Recent Section: " . $recent_sec . "\n"
                     . "• Year Graduated / Last SY: " . $grad_yr . "\n"
-                    . "• Specific School / Transferee University: " . $trans_school;
+                    . "• Specific School / Transferee University: " . $trans_school
+                    . (!empty($f137_course) ? "\n• Course: " . $f137_course : "");
 
                 $notes = empty($notes) ? $f137_summary : $f137_summary . "\n\nAdditional Notes: " . $notes;
             }
@@ -197,9 +264,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Special validation & processing for Good Moral Certificate (GMC), Certificate of Grades (COG), and Certificate of Enrollment (COE_ST)
     if (empty($error_msg) && in_array($doc_code, ['GMC', 'COG', 'COE_ST'])) {
         $gmc_name = trim($_POST['gmc_full_name'] ?? '');
+        $gmc_sex = trim($_POST['gmc_sex'] ?? 'Male');
         $gmc_sec = trim($_POST['gmc_section_strand'] ?? '');
         $gmc_status = trim($_POST['gmc_status'] ?? 'Currently Enrolled');
         $gmc_year = trim($_POST['gmc_year_graduated'] ?? '');
+        $gmc_grad_date = trim($_POST['gmc_grad_date'] ?? '');
         $gmc_purpose = trim($_POST['gmc_purpose_school'] ?? '');
         $gmc_notes = trim($_POST['gmc_notes'] ?? '');
 
@@ -220,6 +289,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error_msg = 'Student Full Name must only contain letters, spaces, hyphens, and periods (numbers and special symbols are strictly not allowed).';
         } elseif ($gmc_status === 'Graduated' && empty($gmc_year)) {
             $error_msg = 'Please specify your Year Graduated / Batch since you indicated you have graduated.';
+        } elseif ($doc_code === 'GMC' && $gmc_status === 'Graduated' && empty($gmc_grad_date)) {
+            $error_msg = 'Pakipili po ang eksaktong Petsa ng Pagtatapos (Graduation Date) dahil pinili ninyo ang Graduated / Alumnus status.';
         } elseif (!empty($gmc_year) && !preg_match('/^[0-9]{4}$/', $gmc_year)) {
             // Panel Feedback: Reject inputs like '2026a' with clear error
             $error_msg = 'Invalid Year format for ' . $doc_title_label . ' ("' . htmlspecialchars($gmc_year) . '"). Please enter a valid 4-digit numeric year (e.g. 2024, 2026). Letters and special characters are strictly not allowed.';
@@ -228,12 +299,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $purpose = $gmc_purpose;
 
+            $structured_data = [
+                'type' => $doc_code,
+                'full_name' => $gmc_name,
+                'sex' => $gmc_sex,
+                'section_strand' => $gmc_sec,
+                'status' => $gmc_status,
+                'year_graduated' => $gmc_year,
+                'graduation_date' => $gmc_grad_date,
+                'purpose_school' => $gmc_purpose,
+                'notes' => $gmc_notes
+            ];
+
             $status_str = ($gmc_status === 'Graduated')
-                ? ('Graduated / Alumnus' . (!empty($gmc_year) ? ' (Batch / Year: ' . $gmc_year . ')' : ''))
+                ? ('Graduated / Alumnus' . (!empty($gmc_year) ? ' (Batch / Year: ' . $gmc_year . ')' : '') . (!empty($gmc_grad_date) ? ' [Date: ' . date('F j, Y', strtotime($gmc_grad_date)) . ']' : ''))
                 : ('Currently Enrolled (Undergraduate)' . (!empty($gmc_year) ? ' [Expected: ' . $gmc_year . ']' : ''));
 
             $gmc_summary = "[{$doc_title_label} Details]\n"
                 . "• Full Name: " . $gmc_name . "\n"
+                . "• Sex: " . $gmc_sex . "\n"
                 . "• Section / Strand: " . $gmc_sec . "\n"
                 . "• Student Status: " . $status_str . "\n"
                 . "• Destination / Purpose: " . $gmc_purpose;
@@ -344,13 +428,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             // Custom remarks and status for Certificate of Rating (CR) vs general requests
             $initial_remarks = ($doc_code === 'CR')
-                ? "Awaiting Admin Verification: 3-Year Performance Ratings submitted. Administrator will cross-reference points with official school records."
+                ? "Awaiting Admin Verification: {$cr_years_count}-Year IPCRF Performance Ratings submitted. Administrator will cross-reference points with official school records."
                 : "Request received. Document is currently being processed and prepared.";
+
+            $structured_json = $structured_data ? json_encode($structured_data, JSON_UNESCAPED_UNICODE) : null;
 
             // Automatic status set to 'Processing' (Stage 2 in 4-Stage Tracker) upon submission as requested by the panel
             $insert_sql = "INSERT INTO requests 
-                (tracking_number, user_id, request_type_id, copies, purpose, additional_notes, attached_filename, file_size_kb, file_verified, status, current_stage, stage1_time, stage2_time, remarks) 
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Processing', 2, ?, ?, ?)";
+                (tracking_number, user_id, request_type_id, copies, purpose, additional_notes, structured_data, attached_filename, file_size_kb, file_verified, status, current_stage, stage1_time, stage2_time, remarks) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Processing', 2, ?, ?, ?)";
             $stmt = $pdo->prepare($insert_sql);
             $stmt->execute([
                 $tracking_num,
@@ -359,6 +445,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $copies,
                 $purpose,
                 $notes,
+                $structured_json,
                 $uploaded_file_name,
                 $file_size_formatted,
                 $file_verified,
@@ -621,18 +708,61 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       </div>
     </div>
 
-    <!-- Special 3-Year Performance Ratings Panel for Certificate of Rating (CR) -->
+    <!-- Special 2 or 3-Year IPCRF Performance Ratings Panel for Certificate of Rating (CR) -->
     <div id="ratings-section" style="display: none; background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 12px; padding: 18px 20px; margin-bottom: 20px;">
       <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
         <div style="display: flex; align-items: center; gap: 8px;">
           <span style="font-size: 1.3rem;">⭐</span>
           <div>
-            <h4 style="margin: 0; color: #166534; font-size: 0.98rem; font-weight: 800;">3-Year Performance Ratings (IPCRF Points) <span style="color: #ef4444;">*</span></h4>
-            <small style="color: #15803d; font-size: 0.8rem;">Ilagay ang inyong official rating grade para sa 3 magkasunod na School Years. Ibe-verify ito ng Administrator sa school records.</small>
+            <h4 style="margin: 0; color: #166534; font-size: 0.98rem; font-weight: 800;">IPCRF Performance Ratings (2 or 3 School Years) <span style="color: #ef4444;">*</span></h4>
+            <small style="color: #15803d; font-size: 0.8rem;">Ilagay ang inyong official numerical rating (hanggang 3 decimal places, hal. 4.465). Pumili kung 3 Years o 2 Years.</small>
           </div>
         </div>
         <div id="rating-avg-badge" style="background: #166534; color: #ffffff; padding: 4px 12px; border-radius: 20px; font-weight: 700; font-size: 0.82rem; display: none;">
-          3-Yr Avg: <span id="avg-val">0.00</span>
+          Avg: <span id="avg-val">0.000</span>
+        </div>
+      </div>
+
+      <!-- Faculty Identification & Period Selection -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; background: #ffffff; border: 1px solid #bbf7d0; border-radius: 10px; padding: 12px;">
+        <div>
+          <label class="form-label" style="font-size: 0.78rem; font-weight: 700; color: #166534; margin-bottom: 3px;">Title / Salutation <span style="color: #ef4444;">*</span></label>
+          <select name="cr_salutation" id="cr_salutation" class="form-control" style="font-size: 0.88rem;">
+            <option value="Ms.">Ms.</option>
+            <option value="Mr.">Mr.</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label" style="font-size: 0.78rem; font-weight: 700; color: #166534; margin-bottom: 3px;">Full Name <span style="color: #ef4444;">*</span></label>
+          <input type="text" name="cr_full_name" id="cr_full_name" class="form-control" value="<?= htmlspecialchars($user_name) ?>" oninput="validateNameOnly(this, 'Faculty Name')" style="font-size: 0.88rem;">
+        </div>
+        <div>
+          <label class="form-label" style="font-size: 0.78rem; font-weight: 700; color: #166534; margin-bottom: 3px;">Position <span style="color: #ef4444;">*</span></label>
+          <select name="cr_position" id="cr_position" class="form-control" style="font-size: 0.88rem;">
+            <option value="Teacher I">Teacher I</option>
+            <option value="Teacher II">Teacher II</option>
+            <option value="Teacher III">Teacher III</option>
+            <option value="Special Science Teacher I">Special Science Teacher I</option>
+            <option value="Special Science Teacher II">Special Science Teacher II</option>
+            <option value="Teacher IV">Teacher IV</option>
+            <option value="Teacher V">Teacher V</option>
+            <option value="Teacher VI">Teacher VI</option>
+            <option value="Teacher VII">Teacher VII</option>
+            <option value="Master Teacher I">Master Teacher I</option>
+            <option value="Master Teacher II">Master Teacher II</option>
+            <option value="Master Teacher III">Master Teacher III</option>
+            <option value="Master Teacher IV">Master Teacher IV</option>
+            <option value="Head Teacher I">Head Teacher I</option>
+            <option value="Head Teacher II">Head Teacher II</option>
+            <option value="Head Teacher III">Head Teacher III</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label" style="font-size: 0.78rem; font-weight: 700; color: #166534; margin-bottom: 3px;">School Years Covered <span style="color: #ef4444;">*</span></label>
+          <select name="cr_years_count" id="cr_years_count" class="form-control" onchange="toggleRatingYears(this.value)" style="font-size: 0.88rem; font-weight: 700; color: #166534;">
+            <option value="3" selected>3 School Years (Standard)</option>
+            <option value="2">2 School Years Only</option>
+          </select>
         </div>
       </div>
 
@@ -640,25 +770,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <!-- Year 1 -->
         <div style="background: #ffffff; border: 1px solid #bbf7d0; border-radius: 10px; padding: 12px;">
           <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">Year 1 School Year</label>
-          <input type="text" name="sy_year_1" id="sy_year_1" class="form-control" value="2022–2023" placeholder="e.g. 2022–2023" style="font-size: 0.88rem; margin-bottom: 6px;">
-          <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">Numerical Rating (Points) <span style="color: #ef4444;">*</span></label>
-          <input type="number" step="0.01" min="1.00" max="5.00" name="rating_year_1" id="rating_year_1" class="form-control" placeholder="e.g. 4.32" oninput="this.value = this.value.replace(/[^0-9.]/g, ''); calculateRatingAvg();" style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">
+          <input type="text" name="sy_year_1" id="sy_year_1" class="form-control" value="2025-2026" placeholder="e.g. 2025-2026" style="font-size: 0.88rem; margin-bottom: 6px;">
+          <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">Numerical Rating (3 Decimals) <span style="color: #ef4444;">*</span></label>
+          <input type="number" step="0.001" min="1.000" max="5.000" name="rating_year_1" id="rating_year_1" class="form-control" placeholder="e.g. 4.465" oninput="this.value = this.value.replace(/[^0-9.]/g, ''); calculateRatingAvg();" style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">
         </div>
 
         <!-- Year 2 -->
         <div style="background: #ffffff; border: 1px solid #bbf7d0; border-radius: 10px; padding: 12px;">
           <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">Year 2 School Year</label>
-          <input type="text" name="sy_year_2" id="sy_year_2" class="form-control" value="2023–2024" placeholder="e.g. 2023–2024" style="font-size: 0.88rem; margin-bottom: 6px;">
-          <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">Numerical Rating (Points) <span style="color: #ef4444;">*</span></label>
-          <input type="number" step="0.01" min="1.00" max="5.00" name="rating_year_2" id="rating_year_2" class="form-control" placeholder="e.g. 4.38" oninput="this.value = this.value.replace(/[^0-9.]/g, ''); calculateRatingAvg();" style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">
+          <input type="text" name="sy_year_2" id="sy_year_2" class="form-control" value="2024-2025" placeholder="e.g. 2024-2025" style="font-size: 0.88rem; margin-bottom: 6px;">
+          <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">Numerical Rating (3 Decimals) <span style="color: #ef4444;">*</span></label>
+          <input type="number" step="0.001" min="1.000" max="5.000" name="rating_year_2" id="rating_year_2" class="form-control" placeholder="e.g. 4.423" oninput="this.value = this.value.replace(/[^0-9.]/g, ''); calculateRatingAvg();" style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">
         </div>
 
         <!-- Year 3 -->
-        <div style="background: #ffffff; border: 1px solid #bbf7d0; border-radius: 10px; padding: 12px;">
+        <div id="rating_year_3_card" style="background: #ffffff; border: 1px solid #bbf7d0; border-radius: 10px; padding: 12px;">
           <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">Year 3 School Year</label>
-          <input type="text" name="sy_year_3" id="sy_year_3" class="form-control" value="2024–2025" placeholder="e.g. 2024–2025" style="font-size: 0.88rem; margin-bottom: 6px;">
-          <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">Numerical Rating (Points) <span style="color: #ef4444;">*</span></label>
-          <input type="number" step="0.01" min="1.00" max="5.00" name="rating_year_3" id="rating_year_3" class="form-control" placeholder="e.g. 4.40" oninput="this.value = this.value.replace(/[^0-9.]/g, ''); calculateRatingAvg();" style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">
+          <input type="text" name="sy_year_3" id="sy_year_3" class="form-control" value="2023-2024" placeholder="e.g. 2023-2024" style="font-size: 0.88rem; margin-bottom: 6px;">
+          <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">Numerical Rating (3 Decimals) <span style="color: #ef4444;">*</span></label>
+          <input type="number" step="0.001" min="1.000" max="5.000" name="rating_year_3" id="rating_year_3" class="form-control" placeholder="e.g. 4.370" oninput="this.value = this.value.replace(/[^0-9.]/g, ''); calculateRatingAvg();" style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">
         </div>
       </div>
 
@@ -699,6 +829,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
         <div>
           <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">
+            Title / Salutation <span style="color: #ef4444;">*</span>
+          </label>
+          <select name="emp_salutation" id="emp_salutation" class="form-control" style="background: #ffffff;">
+            <option value="Mr.">Mr.</option>
+            <option value="Ms.">Ms.</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">
             Full Name <span style="color: #ef4444;">*</span>
           </label>
           <input 
@@ -706,6 +846,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             name="emp_full_name" 
             id="emp_full_name" 
             class="form-control" 
+            value="<?= htmlspecialchars($user_name) ?>"
             placeholder="e.g., Juan Dela Cruz"
             oninput="validateNameOnly(this, 'Employee Full Name')"
             style="background: #ffffff;"
@@ -953,6 +1094,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <div style="grid-column: 1 / -1;">
           <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">
+            Course / Program <span style="font-weight: normal; color: #64748b;">(Optional kung JHS/SHS Transferee — ilagay kung para sa Kolehiyo)</span>
+          </label>
+          <input 
+            type="text" 
+            name="f137_course" 
+            id="f137_course" 
+            class="form-control" 
+            placeholder="e.g., BS Computer Science, BS Civil Engineering, o Grade 11 STEM"
+            style="background: #ffffff;"
+          />
+          <small style="color: #15803d; font-size: 0.74rem; display: block; margin-top: 3px;">Ilalagay ito nang awtomatiko sa inyong SF10 / Form 137 Claim Stub.</small>
+        </div>
+
+        <div style="grid-column: 1 / -1;">
+          <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">
             Specific School / Transferee University <span style="color: #ef4444;">*</span>
           </label>
           <input 
@@ -1036,21 +1192,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
         <!-- Full Name -->
-        <div style="grid-column: 1 / -1;">
-          <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">
-            Full Name (Pangalan ng Mag-aaral) <span style="color: #ef4444;">*</span>
-          </label>
-          <input 
-            type="text" 
-            name="gmc_full_name" 
-            id="gmc_full_name" 
-            class="form-control" 
-            value="<?= htmlspecialchars($user_name) ?>"
-            placeholder="e.g., Juan M. Dela Cruz"
-            oninput="validateNameOnly(this, 'Student Full Name')"
-            style="background: #ffffff;"
-          />
-          <small style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 3px;">Siguraduhing tama ang spelling ng inyong buong opisyal na pangalan. Titik (letters) lamang ang tinatanggap.</small>
+        <div style="grid-column: 1 / -1; display: grid; grid-template-columns: 2fr 1fr; gap: 14px;">
+          <div>
+            <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">
+              Full Name (Pangalan ng Mag-aaral) <span style="color: #ef4444;">*</span>
+            </label>
+            <input 
+              type="text" 
+              name="gmc_full_name" 
+              id="gmc_full_name" 
+              class="form-control" 
+              value="<?= htmlspecialchars($user_name) ?>"
+              placeholder="e.g., Juan M. Dela Cruz"
+              oninput="validateNameOnly(this, 'Student Full Name')"
+              style="background: #ffffff;"
+            />
+            <small style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 3px;">Siguraduhing tama ang spelling ng inyong buong opisyal na pangalan. Titik (letters) lamang ang tinatanggap.</small>
+          </div>
+          <div>
+            <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">
+              Sex (Kasarian) <span style="color: #ef4444;">*</span>
+            </label>
+            <select name="gmc_sex" id="gmc_sex" class="form-control" style="background: #ffffff;">
+              <option value="Male">Male (his)</option>
+              <option value="Female">Female (her)</option>
+            </select>
+            <small style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 3px;">Gagamitin para sa opisyal na panghalip (his/her) sa Good Moral Certificate.</small>
+          </div>
         </div>
 
         <!-- Section / Strand -->
@@ -1104,6 +1272,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?php endfor; ?>
           </select>
           <small id="gmc_year_hint" style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 3px;">Kung hindi pa graduate, iwanang blangko. Piliin ang taon kung Alumnus / Graduated.</small>
+        </div>
+
+        <!-- Exact Graduation Date (Shown & Required only if Graduated) -->
+        <div id="gmc_grad_date_wrapper" style="display: none;">
+          <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">
+            Exact Graduation Date (Petsa ng Pagtatapos) <span style="color: #ef4444;">*</span>
+          </label>
+          <input 
+            type="date" 
+            name="gmc_grad_date" 
+            id="gmc_grad_date" 
+            class="form-control" 
+            style="background: #ffffff;"
+          />
+          <small style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 3px;">Piliin ang eksaktong petsa ng inyong graduation (hal. March 31, 2026).</small>
         </div>
 
         <!-- Target School / University or Purpose -->
@@ -1361,19 +1544,40 @@ const docGuidance = {
   }
 };
 
+function toggleRatingYears(cnt) {
+  const card3 = document.getElementById('rating_year_3_card');
+  const r3 = document.getElementById('rating_year_3');
+  const docTypeSelect = document.getElementById('doc_type_id');
+  const curCode = docTypeSelect ? docTypeSelect.options[docTypeSelect.selectedIndex]?.getAttribute('data-code') : '';
+
+  if (String(cnt) === '2') {
+    if (card3) card3.style.display = 'none';
+    if (r3) r3.required = false;
+  } else {
+    if (card3) card3.style.display = 'block';
+    if (r3 && curCode === 'CR') r3.required = true;
+  }
+  calculateRatingAvg();
+}
+
 function calculateRatingAvg() {
+  const cnt = parseInt(document.getElementById('cr_years_count')?.value || '3', 10);
   const r1 = parseFloat(document.getElementById('rating_year_1').value) || 0;
   const r2 = parseFloat(document.getElementById('rating_year_2').value) || 0;
   const r3 = parseFloat(document.getElementById('rating_year_3').value) || 0;
   const badge = document.getElementById('rating-avg-badge');
   const avgVal = document.getElementById('avg-val');
 
-  if (r1 > 0 && r2 > 0 && r3 > 0) {
-    const avg = ((r1 + r2 + r3) / 3).toFixed(2);
+  let valid = (cnt === 2) ? (r1 > 0 && r2 > 0) : (r1 > 0 && r2 > 0 && r3 > 0);
+  if (valid) {
+    const avgNum = (cnt === 2) ? ((r1 + r2) / 2) : ((r1 + r2 + r3) / 3);
+    const avg = avgNum.toFixed(3);
     let desc = 'Satisfactory';
-    if (avg >= 4.50) desc = 'Outstanding';
-    else if (avg >= 3.50) desc = 'Very Satisfactory';
-    else if (avg < 2.50) desc = 'Unsatisfactory';
+    if (avgNum >= 4.500) desc = 'Outstanding';
+    else if (avgNum >= 3.500) desc = 'Very Satisfactory';
+    else if (avgNum >= 2.500) desc = 'Satisfactory';
+    else if (avgNum >= 1.500) desc = 'Unsatisfactory';
+    else desc = 'Poor';
 
     if (avgVal) avgVal.textContent = `${avg} (${desc})`;
     if (badge) badge.style.display = 'inline-block';
@@ -1435,6 +1639,8 @@ function autoSuggestSalaryGrade(pos) {
 function updateGmcGradStatus() {
   const statusSelect = document.getElementById('gmc_status');
   const yearInput = document.getElementById('gmc_year_graduated');
+  const gradDateWrapper = document.getElementById('gmc_grad_date_wrapper');
+  const gradDateInput = document.getElementById('gmc_grad_date');
   const yearBadge = document.getElementById('gmc_year_req_badge');
   const yearHint = document.getElementById('gmc_year_hint');
   
@@ -1450,8 +1656,10 @@ function updateGmcGradStatus() {
     if (yearHint) {
       yearHint.textContent = 'Pumili sa listahan ng taon ng inyong pagtatapos (hal. 2024 / Batch 2023).';
     }
+    if (gradDateWrapper) gradDateWrapper.style.display = 'block';
     if (['GMC', 'COG', 'COE_ST'].includes(curCode)) {
       yearInput.required = true;
+      if (gradDateInput) gradDateInput.required = (curCode === 'GMC');
     }
   } else {
     if (yearBadge) {
@@ -1460,7 +1668,9 @@ function updateGmcGradStatus() {
     if (yearHint) {
       yearHint.textContent = 'Kung hindi pa graduate, iwanang blangko o piliin ang inaasahang taon.';
     }
+    if (gradDateWrapper) gradDateWrapper.style.display = 'none';
     yearInput.required = false;
+    if (gradDateInput) gradDateInput.required = false;
   }
 }
 
@@ -1555,17 +1765,15 @@ function updateRequirements(select) {
 
   box.innerHTML = html;
 
-  // Toggle 3-Year Ratings input section for Certificate of Rating (CR)
+  // Toggle 2 or 3-Year Ratings input section for Certificate of Rating (CR)
   if (ratingsSection) {
     if (code === 'CR') {
       ratingsSection.style.display = 'block';
       const r1 = document.getElementById('rating_year_1');
       const r2 = document.getElementById('rating_year_2');
-      const r3 = document.getElementById('rating_year_3');
       if (r1) r1.required = true;
       if (r2) r2.required = true;
-      if (r3) r3.required = true;
-      calculateRatingAvg();
+      toggleRatingYears(document.getElementById('cr_years_count')?.value || '3');
     } else {
       ratingsSection.style.display = 'none';
       const r1 = document.getElementById('rating_year_1');
@@ -1575,6 +1783,11 @@ function updateRequirements(select) {
       if (r2) r2.required = false;
       if (r3) r3.required = false;
     }
+  }
+
+  const gmcGradDateEl = document.getElementById('gmc_grad_date');
+  if (gmcGradDateEl && !['GMC', 'COG', 'COE_ST'].includes(code)) {
+    gmcGradDateEl.required = false;
   }
 
   // Toggle Dedicated COE & Service Record (SR) Fields vs GMC vs Form 137 vs General Purpose/Notes

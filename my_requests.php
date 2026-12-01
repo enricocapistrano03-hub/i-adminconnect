@@ -2,7 +2,7 @@
 $page_title_custom = "<h1>My Requests</h1><p>Full history and live status tracking of your submitted requests.</p>";
 require_once __DIR__ . '/includes/header.php';
 
-$stmt = $pdo->prepare("SELECT r.*, rt.name as request_type_name 
+$stmt = $pdo->prepare("SELECT r.*, rt.name as request_type_name, rt.code as request_type_code 
     FROM requests r 
     JOIN request_types rt ON r.request_type_id = rt.id 
     WHERE r.user_id = ? 
@@ -55,9 +55,13 @@ $my_requests = $stmt->fetchAll();
               <td>
                 <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                   <button type="button" class="btn-action-track" onclick="openTrackerModal('<?= htmlspecialchars($req['tracking_number'], ENT_QUOTES) ?>')">Track</button>
-                  <?php if (!empty($req['pickup_date']) || in_array($req['status'], ['Ready for Release', 'Processing', 'Completed', 'Released'])): ?>
-                    <a href="claim_slip.php?ref=<?= urlencode($req['tracking_number']) ?>" target="_blank" class="btn-action-track" style="background: #4338ca; border-color: #4338ca; color: #ffffff; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; font-weight: 700;" title="View & Print Official Claim Slip (Ipakita sa Registrar)">
-                      <span>🎫</span> <span>Claim Slip</span>
+                  <?php if (($req['request_type_code'] ?? '') === 'F137' || stripos($req['request_type_name'], 'Form 137') !== false): ?>
+                    <a href="claim_slip.php?ref=<?= urlencode($req['tracking_number']) ?>" target="_blank" class="btn-action-track" style="background: #4338ca; border-color: #4338ca; color: #ffffff; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; font-weight: 700;" title="View & Print Official SF10/Form 137 Claim Stub">
+                      <span>🎫</span> <span>Claim Stub</span>
+                    </a>
+                  <?php elseif ($req['status'] !== 'Rejected'): ?>
+                    <a href="document_preview.php?ref=<?= urlencode($req['tracking_number']) ?>" target="_blank" class="btn-action-track" style="background: #0284c7; border-color: #0284c7; color: #ffffff; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; font-weight: 700;" title="View-Only Digital Verification Preview (No Print)">
+                      <span>📄</span> <span>View Draft</span>
                     </a>
                   <?php endif; ?>
                   <?php if ($req['status'] === 'Returned for Revision'): ?>

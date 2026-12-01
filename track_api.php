@@ -8,7 +8,7 @@ if (empty($tracking_number)) {
     exit();
 }
 
-$stmt = $pdo->prepare("SELECT r.*, rt.name as request_type_name 
+$stmt = $pdo->prepare("SELECT r.*, rt.name as request_type_name, rt.code as request_type_code 
     FROM requests r 
     JOIN request_types rt ON r.request_type_id = rt.id 
     WHERE r.tracking_number = ? LIMIT 1");
@@ -61,6 +61,7 @@ $pickup_day_fmt = $has_pickup_date ? date('l', strtotime($req['pickup_date'])) :
 echo json_encode([
     'id' => $req['tracking_number'],
     'requestType' => $req['request_type_name'],
+    'requestCode' => $req['request_type_code'] ?? '',
     'copies' => (int)($req['copies'] ?? 1),
     'status' => $is_completed ? 'Completed' : $req['status'],
     'currentStage' => $current_stage,

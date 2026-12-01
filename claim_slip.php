@@ -1,11 +1,10 @@
 <?php
 // ==============================================================================
-// i-AdminConnect Official Document Claim Slip (Claim Stub / Release Voucher)
-// Taguig Science High School - Office of the School Registrar
+// i-AdminConnect Official SF10 / Form 137 Claim Stub
+// Exact Taguig Science High School Word Template Format
 // ==============================================================================
 require_once __DIR__ . '/config/db_conn.php';
 
-// Auth Check: Requires logged-in session
 if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
     exit();
@@ -29,70 +28,79 @@ if (!$req) {
 }
 
 $curr_user_id = (int)$_SESSION['user_id'];
-$curr_user_role = $_SESSION['role'] ?? 'student';
+$curr_user_role = strtolower($_SESSION['role'] ?? 'student');
+$is_staff = in_array($curr_user_role, ['admin', 'registrar']);
 
-// Security check: Only the owner student, Registrar, or Admin can view
-if ($curr_user_role !== 'admin' && $curr_user_role !== 'registrar' && $curr_user_id !== (int)$req['user_id']) {
-    die("<div style='font-family: sans-serif; padding: 30px; text-align: center; color: #dc2626;'><h3>Access Denied</h3><p>You are not authorized to view this document claim slip.</p><p><a href='dashboard.php'>&laquo; Return to Dashboard</a></p></div>");
+if (!$is_staff && $curr_user_id !== (int)$req['user_id']) {
+    die("<div style='font-family: sans-serif; padding: 30px; text-align: center; color: #dc2626;'><h3>Access Denied</h3><p>You are not authorized to view this SF10/Form 137 Claim Stub.</p><p><a href='dashboard.php'>&laquo; Return to Dashboard</a></p></div>");
 }
 
-// Generate unique digital verification security hash
-$security_hash = strtoupper(substr(md5($req['tracking_number'] . $req['created_at'] . 'TAGSCI_SECRET'), 0, 10));
-$claim_code = "TSHS-CLAIM-" . preg_replace('/[^0-9]/', '', $req['tracking_number']) . "-{$security_hash}";
+// Parse structured_data JSON or fallback to legacy additional_notes
+$sdata = [];
+if (!empty($req['structured_data'])) {
+    $dec = json_decode($req['structured_data'], true);
+    if (is_array($dec)) $sdata = $dec;
+}
+$notes_raw = $req['additional_notes'] ?? '';
 
-$pickup_formatted = !empty($req['pickup_date']) ? date('F j, Y', strtotime($req['pickup_date'])) : 'Pending Scheduling by Registrar';
-$pickup_day = !empty($req['pickup_date']) ? date('l', strtotime($req['pickup_date'])) : '';
-$is_ready = ($req['status'] === 'Ready for Release');
-$is_completed = ($req['status'] === 'Completed' || $req['status'] === 'Released');
+function stub_extract($text, $label) {
+    if (preg_match('/•\s*' . preg_quote($label, '/') . ':\s*(.+)/i', $text, $m)) {
+        return trim($m[1]);
+    }
+    return '';
+}
+
+$stu_name = $sdata['full_name'] ?? $req['full_name'];
+$recent_sec = $sdata['recent_section'] ?? (stub_extract($notes_raw, 'Recent Section') ?: stub_extract($notes_raw, 'Section / Strand') ?: ($req['section'] ?: ''));
+$grad_yr = $sdata['year_graduated'] ?? stub_extract($notes_raw, 'Year Graduated / Last SY');
+$last_sy_section = '';
+if (!empty($grad_yr) && !empty($recent_sec)) {
+    $last_sy_section = "SY " . (((int)$grad_yr) - 1) . "-{$grad_yr} / {$recent_sec}";
+} elseif (!empty($recent_sec)) {
+    $last_sy_section = $recent_sec;
+} elseif (!empty($grad_yr)) {
+    $last_sy_section = "SY " . (((int)$grad_yr) - 1) . "-{$grad_yr}";
+} else {
+    $last_sy_section = ($req['year_level'] ? $req['year_level'] . ' - ' : '') . ($req['section'] ?: '—');
+}
+
+$current_school = $sdata['transferee_school'] ?? (stub_extract($notes_raw, 'Specific School / Transferee University') ?: stub_extract($notes_raw, 'Destination / Purpose') ?: $req['purpose']);
+$course_val = $sdata['course'] ?? (stub_extract($notes_raw, 'Course') ?: '');
+if (empty($course_val)) {
+    $course_val = 'N/A (JHS / SHS)';
+}
+
+$date_filed = date('F j, Y', strtotime($req['created_at']));
+$release_date_str = !empty($req['pickup_date']) ? date('F j, Y', strtotime($req['pickup_date'])) : 'Pending Registrar Schedule';
+$processed_by_str = !empty($req['processed_by']) ? $req['processed_by'] : 'Pending Processing';
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Claim Slip - <?= htmlspecialchars($req['tracking_number']) ?> - Taguig Science High School</title>
+  <title>SF10/Form 137 Claim Stub — <?= htmlspecialchars($req['tracking_number']) ?></title>
   <link rel="icon" type="image/png" href="assets/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
   <style>
-    :root {
-      --primary: #15803d;
-      --primary-dark: #166534;
-      --primary-light: #dcfce7;
-      --indigo: #4338ca;
-      --slate-800: #1e293b;
-      --slate-600: #475569;
-      --slate-100: #f1f5f9;
-    }
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: #f8fafc;
+      font-family: "Times New Roman", Times, Georgia, serif;
+      background: #e2e8f0;
       color: #0f172a;
-      line-height: 1.5;
-      padding: 24px 16px;
+      padding: 24px 16px 50px 16px;
     }
-    .slip-container {
-      max-width: 680px;
-      margin: 0 auto;
-      background: #ffffff;
-      border: 2px solid #cbd5e1;
-      border-radius: 18px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
-      overflow: hidden;
-      position: relative;
-    }
-    /* Action Bar (Screen Only) */
     .screen-actions {
-      max-width: 680px;
+      max-width: 720px;
       margin: 0 auto 16px auto;
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 10px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     .btn-action {
       display: inline-flex;
@@ -100,271 +108,200 @@ $is_completed = ($req['status'] === 'Completed' || $req['status'] === 'Released'
       gap: 7px;
       padding: 9px 18px;
       border-radius: 9px;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       font-weight: 700;
       text-decoration: none;
       cursor: pointer;
       border: none;
-      transition: all 0.2s ease;
+      transition: all 0.15s ease;
     }
-    .btn-print {
-      background: #16a34a;
-      color: #ffffff;
-      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.25);
+    .btn-print { background: #16a34a; color: #ffffff; box-shadow: 0 3px 10px rgba(22, 163, 74, 0.25); }
+    .btn-print:hover { background: #15803d; }
+    .btn-back { background: #ffffff; color: #334155; border: 1.5px solid #cbd5e1; }
+    .btn-back:hover { background: #f1f5f9; }
+
+    .stub-info-banner {
+      max-width: 720px;
+      margin: 0 auto 14px auto;
+      background: #eff6ff;
+      border: 1.5px solid #93c5fd;
+      color: #1e40af;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 0.84rem;
+      line-height: 1.45;
     }
-    .btn-print:hover {
-      background: #15803d;
-      transform: translateY(-1px);
-    }
-    .btn-back {
+
+    /* Official Claim Stub Card (Exact TagSci Word Table Box Layout) */
+    .stub-box {
+      max-width: 720px;
+      margin: 0 auto;
       background: #ffffff;
-      color: #475569;
-      border: 1.5px solid #cbd5e1;
-    }
-    .btn-back:hover {
-      background: #f1f5f9;
-    }
-    /* Official DepEd Header */
-    .slip-header {
-      background: linear-gradient(135deg, #14532d 0%, #166534 100%);
-      color: #ffffff;
-      padding: 24px 28px 20px 28px;
-      text-align: center;
+      border: 2px solid #0f172a;
+      padding: 26px 32px 24px 32px;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
       position: relative;
-      border-bottom: 4px solid #f59e0b;
     }
-    .header-logos {
+    .stub-header {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 16px;
-      margin-bottom: 8px;
+      position: relative;
+      margin-bottom: 12px;
     }
-    .header-logos img {
-      width: 54px;
-      height: 54px;
+    .stub-logo {
+      position: absolute;
+      left: 16px;
+      top: 0;
+      width: 72px;
+      height: 72px;
       object-fit: contain;
-      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.25));
     }
-    .slip-header h4 {
-      font-size: 0.76rem;
-      font-weight: 600;
-      letter-spacing: 1px;
-      text-transform: uppercase;
-      opacity: 0.9;
+    .stub-header-text {
+      text-align: center;
+      line-height: 1.22;
     }
-    .slip-header h2 {
-      font-size: 1.25rem;
-      font-weight: 900;
-      letter-spacing: 0.5px;
-      margin: 2px 0;
-      text-transform: uppercase;
-    }
-    .slip-header h3 {
-      font-size: 0.88rem;
-      font-weight: 700;
-      color: #fde68a;
-      letter-spacing: 0.5px;
-    }
-    /* Title Ribbon */
-    .slip-title-ribbon {
-      background: #ecfdf5;
-      border-bottom: 1px solid #bbf7d0;
-      padding: 10px 20px;
+    .h-rep { font-family: 'UnifrakturMaguntia', 'Old English Text MT', Georgia, serif; font-size: 10.5pt; }
+    .h-dep { font-family: 'UnifrakturMaguntia', 'Old English Text MT', Georgia, serif; font-size: 15.5pt; }
+    .h-ncr { font-family: 'Cinzel', 'Trajan Pro', Georgia, serif; font-size: 8.5pt; font-weight: 800; letter-spacing: 0.5px; margin-top: 2px; }
+    .h-div { font-family: Tahoma, Arial, sans-serif; font-size: 8.5pt; font-weight: 700; }
+    .h-sch { font-family: 'Cinzel', 'Trajan Pro', Georgia, serif; font-size: 11.5pt; font-weight: 800; margin-top: 1px; }
+
+    .stub-date-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
+      margin-top: 10px;
+      margin-bottom: 10px;
+      font-size: 10pt;
     }
-    .slip-title-ribbon h1 {
-      font-size: 1.05rem;
+    .ref-pill {
+      font-family: monospace;
+      font-size: 9.5pt;
+      font-weight: 800;
+      background: #f1f5f9;
+      padding: 2px 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+    }
+    .underline-val {
+      border-bottom: 1px solid #0f172a;
+      display: inline-block;
+      padding: 0 8px 1px 8px;
+      font-weight: 700;
+    }
+
+    .stub-title {
+      text-align: center;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 13pt;
       font-weight: 900;
-      color: #14532d;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.6px;
+      margin: 10px 0 16px 0;
       text-transform: uppercase;
+    }
+
+    .stub-fields {
       display: flex;
-      align-items: center;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 24px;
+      font-size: 11pt;
+    }
+    .field-row {
+      display: flex;
+      align-items: baseline;
       gap: 8px;
     }
-    .status-badge {
-      font-size: 0.76rem;
-      font-weight: 800;
-      padding: 4px 12px;
-      border-radius: 20px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+    .field-label {
+      white-space: nowrap;
+      font-weight: 400;
     }
-    .status-ready {
-      background: #dcfce7;
-      color: #15803d;
-      border: 1.5px solid #86efac;
-    }
-    .status-completed {
-      background: #e0e7ff;
-      color: #4338ca;
-      border: 1.5px solid #c7d2fe;
-    }
-    .status-processing {
-      background: #fef3c7;
-      color: #92400e;
-      border: 1.5px solid #fde68a;
-    }
-    /* Barcode Box */
-    .barcode-section {
-      padding: 18px 24px 14px 24px;
-      background: #ffffff;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 1px dashed #cbd5e1;
-      flex-wrap: wrap;
-      gap: 14px;
-    }
-    .barcode-val {
-      font-size: 1.8rem;
-      font-weight: 900;
-      font-family: "Courier New", Courier, monospace;
-      color: #0f172a;
-      letter-spacing: 3px;
-      line-height: 1;
-    }
-    .barcode-lines {
-      display: inline-block;
-      height: 38px;
-      width: 170px;
-      background: repeating-linear-gradient(
-        90deg,
-        #0f172a 0px,
-        #0f172a 2px,
-        transparent 2px,
-        transparent 4px,
-        #0f172a 4px,
-        #0f172a 7px,
-        transparent 7px,
-        transparent 9px,
-        #0f172a 9px,
-        #0f172a 10px,
-        transparent 10px,
-        transparent 13px
-      );
-      margin-top: 5px;
-    }
-    /* Scheduled Pickup Date Highlight Box */
-    .pickup-highlight-card {
-      margin: 18px 24px;
-      background: linear-gradient(135deg, #eff6ff 0%, #e0e7ff 100%);
-      border: 2px solid #3b82f6;
-      border-radius: 14px;
-      padding: 16px 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 14px;
-      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.1);
-    }
-    .pickup-date-display {
-      font-size: 1.35rem;
-      font-weight: 900;
-      color: #1e3a8a;
-      line-height: 1.2;
-    }
-    .pickup-window-info {
-      font-size: 0.82rem;
-      color: #1e40af;
-      margin-top: 4px;
-      font-weight: 600;
-    }
-    /* Details Grid */
-    .details-table-wrap {
-      padding: 0 24px 16px 24px;
-    }
-    .details-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.88rem;
-    }
-    .details-table td {
-      padding: 9px 12px;
-      border: 1px solid #e2e8f0;
-      vertical-align: top;
-    }
-    .details-table .label-col {
-      background: #f8fafc;
+    .field-line {
+      flex: 1;
+      border-bottom: 1px solid #0f172a;
       font-weight: 700;
-      color: #475569;
-      width: 32%;
+      padding: 0 6px 1px 6px;
+      min-height: 20px;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 10.5pt;
     }
-    .details-table .val-col {
-      color: #0f172a;
-      font-weight: 600;
+
+    .stub-sig-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 20px;
+      margin-top: 26px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
     }
-    /* Instructions */
-    .instructions-box {
-      margin: 0 24px 20px 24px;
-      background: #fefce8;
-      border: 1.5px solid #fef08a;
-      border-radius: 12px;
-      padding: 14px 18px;
-      font-size: 0.82rem;
-      color: #854d0e;
-      line-height: 1.55;
+    .sig-block {
+      text-align: center;
+      min-width: 240px;
     }
-    .instructions-box ol {
-      margin: 6px 0 0 18px;
-      padding: 0;
-    }
-    .instructions-box li {
+    .sig-line {
+      border-bottom: 1px solid #0f172a;
+      height: 20px;
       margin-bottom: 3px;
     }
-    /* Footer Stamp */
-    .slip-footer {
-      background: #f8fafc;
-      border-top: 1px solid #e2e8f0;
-      padding: 14px 24px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      font-size: 0.74rem;
-      color: #64748b;
+    .sig-caption {
+      font-size: 8pt;
+      font-family: Arial, Helvetica, sans-serif;
     }
-    .security-hash-text {
-      font-family: monospace;
+    .release-date-block {
+      font-size: 10.5pt;
       font-weight: 700;
+    }
+    .release-date-val {
+      border-bottom: 1.5px solid #0f172a;
+      padding: 0 10px 1px 10px;
+      color: #1d4ed8;
+    }
+
+    .stub-note {
+      font-size: 8pt;
+      font-weight: 700;
+      font-family: Arial, Helvetica, sans-serif;
+      margin-bottom: 14px;
       color: #0f172a;
     }
-    /* Print Optimization */
+
+    .processed-by-row {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 10px;
+    }
+    .processed-block {
+      text-align: center;
+      min-width: 240px;
+    }
+    .processed-title {
+      font-size: 11pt;
+      font-weight: 700;
+      text-align: left;
+      margin-bottom: 12px;
+    }
+    .processed-name {
+      border-bottom: 1px solid #0f172a;
+      font-weight: 700;
+      font-size: 10.5pt;
+      padding: 0 8px 2px 8px;
+      font-family: Arial, Helvetica, sans-serif;
+      text-transform: uppercase;
+    }
+
     @media print {
-      body {
-        background: #ffffff;
-        padding: 0;
-      }
-      .screen-actions {
-        display: none !important;
-      }
-      .slip-container {
-        border: 2px solid #000000;
-        box-shadow: none;
-        max-width: 100%;
-        margin: 0;
-        page-break-inside: avoid;
-      }
-      .slip-header {
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-      .pickup-highlight-card {
-        border: 2px solid #000000;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-      .barcode-lines {
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
+      body { background: #ffffff; padding: 0; }
+      .screen-actions, .stub-info-banner { display: none !important; }
+      .stub-box { box-shadow: none; max-width: 100%; border: 2px solid #000000; margin: 0; }
+      .release-date-val { color: #000000; }
+    }
+    @media (max-width: 600px) {
+      .stub-box { padding: 18px 16px; }
+      .stub-logo { position: static; margin-bottom: 6px; width: 58px; height: 58px; }
+      .stub-header { flex-direction: column; }
     }
   </style>
 </head>
@@ -373,146 +310,77 @@ $is_completed = ($req['status'] === 'Completed' || $req['status'] === 'Released'
   <!-- Screen Action Bar -->
   <div class="screen-actions">
     <div style="display: flex; align-items: center; gap: 8px;">
-      <a href="<?= ($curr_user_role === 'student' ? 'my_requests.php' : 'request_details.php?id=' . $req['id']) ?>" class="btn-action btn-back">
-        &laquo; <?= ($curr_user_role === 'student' ? 'My Requests' : 'Back to Details') ?>
+      <a href="<?= $is_staff ? 'request_details.php?id=' . (int)$req['id'] : 'my_requests.php' ?>" class="btn-action btn-back">
+        &laquo; <?= $is_staff ? 'Back to Details' : 'My Requests' ?>
       </a>
       <a href="dashboard.php" class="btn-action btn-back">Dashboard</a>
     </div>
-    <div style="display: flex; align-items: center; gap: 8px;">
-      <button type="button" class="btn-action btn-print" onclick="window.print()">
-        🖨️ Print Claim Slip
-      </button>
-    </div>
+    <button type="button" class="btn-action btn-print" onclick="window.print()">
+      🖨️ Print Claim Stub
+    </button>
   </div>
 
-  <div class="slip-container">
-    <!-- Official Institutional Header -->
-    <div class="slip-header">
-      <div class="header-logos">
-        <img src="assets/logo.png" alt="TagSci Logo">
-        <div>
-          <h4>Republic of the Philippines &bull; Department of Education</h4>
-          <h4>National Capital Region &bull; Division of Taguig City and Pateros</h4>
-          <h2>Taguig Science High School</h2>
-          <h3>Office of the School Registrar &bull; Student Records Unit</h3>
-        </div>
+  <div class="stub-info-banner">
+    🎫 <strong>TagSci SF10 / Form 137 Claim Stub:</strong> Maaari itong ipakita sa inyong smartphone o i-print ng mag-aaral pagdating sa nakatakdang <strong>Release Date</strong> sa Office of the Registrar (kasama ang Valid ID).
+  </div>
+
+  <!-- Exact TagSci SF10 / Form 137 Claim Stub -->
+  <div class="stub-box">
+    <div class="stub-header">
+      <img src="assets/templates/deped_seal_stub.png" alt="DepEd Seal" class="stub-logo">
+      <div class="stub-header-text">
+        <div class="h-rep">Republic of the Philippines</div>
+        <div class="h-dep">Department of Education</div>
+        <div class="h-ncr">NATIONAL CAPITAL REGION</div>
+        <div class="h-div">SCHOOLS DIVISION OF TAGUIG CITY AND PATEROS</div>
+        <div class="h-sch">TAGUIG SCIENCE HIGH SCHOOL</div>
       </div>
     </div>
 
-    <!-- Title Ribbon -->
-    <div class="slip-title-ribbon">
-      <h1><span>🎫</span> Official Document Claim Slip</h1>
-      <?php if ($is_completed): ?>
-        <span class="status-badge status-completed">✔ Claimed / Completed</span>
-      <?php elseif ($is_ready): ?>
-        <span class="status-badge status-ready">✔ Ready for Release</span>
-      <?php else: ?>
-        <span class="status-badge status-processing">⏳ In Process</span>
-      <?php endif; ?>
+    <div class="stub-date-row">
+      <div>Ref No.: <span class="ref-pill"><?= htmlspecialchars($req['tracking_number']) ?></span></div>
+      <div>DATE: <span class="underline-val"><?= htmlspecialchars($date_filed) ?></span></div>
     </div>
 
-    <!-- Barcode & Tracking Number -->
-    <div class="barcode-section">
-      <div>
-        <div style="font-size: 0.75rem; text-transform: uppercase; font-weight: 800; color: #64748b; letter-spacing: 0.5px;">Tracking Reference Number:</div>
-        <div class="barcode-val"><?= htmlspecialchars($req['tracking_number']) ?></div>
-        <div class="barcode-lines"></div>
+    <div class="stub-title">SF10/FORM 137 CLAIM STUB</div>
+
+    <div class="stub-fields" <?= $is_staff ? 'contenteditable="true" title="Registrar: Maaaring i-edit kung may dagdag na impormasyon"' : '' ?>>
+      <div class="field-row">
+        <span class="field-label">Name of Student:</span>
+        <span class="field-line"><?= htmlspecialchars($stu_name) ?></span>
       </div>
-      <div style="text-align: right;">
-        <div style="font-size: 0.72rem; text-transform: uppercase; font-weight: 700; color: #64748b;">Verification Security Hash:</div>
-        <div style="font-family: monospace; font-size: 0.88rem; font-weight: 800; color: #15803d; background: #dcfce7; padding: 3px 8px; border-radius: 6px; display: inline-block; margin-top: 2px;">
-          <?= $security_hash ?>
-        </div>
-        <div style="font-size: 0.7rem; color: #64748b; margin-top: 4px;">System ID: #<?= (int)$req['id'] ?></div>
+      <div class="field-row">
+        <span class="field-label">Last S.Y. and Section Attended:</span>
+        <span class="field-line"><?= htmlspecialchars($last_sy_section) ?></span>
+      </div>
+      <div class="field-row">
+        <span class="field-label">Current School:</span>
+        <span class="field-line"><?= htmlspecialchars($current_school) ?></span>
+      </div>
+      <div class="field-row">
+        <span class="field-label">Course:</span>
+        <span class="field-line"><?= htmlspecialchars($course_val) ?></span>
       </div>
     </div>
 
-    <!-- Scheduled Pickup Date Highlight Box -->
-    <div class="pickup-highlight-card">
-      <div style="display: flex; align-items: center; gap: 14px;">
-        <div style="width: 54px; height: 54px; border-radius: 12px; background: #ffffff; border: 2px solid #3b82f6; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 900; line-height: 1.1; color: #1e3a8a;">
-          <span style="font-size: 0.72rem; text-transform: uppercase;"><?= !empty($req['pickup_date']) ? date('M', strtotime($req['pickup_date'])) : 'DATE' ?></span>
-          <span style="font-size: 1.35rem;"><?= !empty($req['pickup_date']) ? date('j', strtotime($req['pickup_date'])) : '—' ?></span>
-        </div>
-        <div>
-          <div style="font-size: 0.76rem; text-transform: uppercase; font-weight: 800; color: #2563eb; letter-spacing: 0.5px;">Scheduled Pickup Date (Petsa ng Pagkuha):</div>
-          <div class="pickup-date-display">
-            <?= $pickup_formatted ?> <?= !empty($pickup_day) ? "<span style='font-size: 0.95rem; font-weight: 600; color: #3b82f6;'>({$pickup_day})</span>" : "" ?>
-          </div>
-          <div class="pickup-window-info">
-            📍 Location: <strong>Office of the Registrar (Window 1 / Window 2)</strong> &bull; Campus Hours (7:00 AM &ndash; 3:30 PM)
-          </div>
-        </div>
+    <div class="stub-sig-row">
+      <div class="sig-block">
+        <div class="sig-line"></div>
+        <div class="sig-caption">Name over Signature of the Student/Representative</div>
       </div>
-      <div style="text-align: right;">
-        <span style="background: #ffffff; border: 1.5px solid #3b82f6; color: #1d4ed8; font-weight: 800; font-size: 0.76rem; padding: 4px 10px; border-radius: 6px; display: inline-block;">
-          Present this at Window
-        </span>
+      <div class="release-date-block">
+        Release Date: <span class="release-date-val"><?= htmlspecialchars($release_date_str) ?></span>
       </div>
     </div>
 
-    <!-- Student & Request Details Table -->
-    <div class="details-table-wrap">
-      <table class="details-table">
-        <tbody>
-          <tr>
-            <td class="label-col">Student Full Name:</td>
-            <td class="val-col" style="font-size: 0.96rem; color: #047857;"><strong><?= htmlspecialchars($req['full_name']) ?></strong></td>
-          </tr>
-          <tr>
-            <td class="label-col">Learner Reference No. (LRN):</td>
-            <td class="val-col" style="font-family: monospace; font-size: 0.94rem;"><strong><?= htmlspecialchars($req['id_number'] ?: '—') ?></strong></td>
-          </tr>
-          <tr>
-            <td class="label-col">Grade &amp; Section / Strand:</td>
-            <td class="val-col"><?= htmlspecialchars(($req['year_level'] ? $req['year_level'] . ' - ' : '') . ($req['section'] ?: 'Senior High School')) ?></td>
-          </tr>
-          <tr>
-            <td class="label-col">Document Requested:</td>
-            <td class="val-col">
-              <strong style="color: #1e3a8a;"><?= htmlspecialchars($req['request_type_name']) ?></strong>
-              <span style="background: #f1f5f9; padding: 2px 7px; border-radius: 4px; font-size: 0.75rem; color: #475569; margin-left: 6px;">
-                <?= (int)($req['copies'] ?? 1) ?> <?= (int)($req['copies'] ?? 1) > 1 ? 'copies' : 'copy' ?>
-              </span>
-            </td>
-          </tr>
-          <tr>
-            <td class="label-col">Purpose / Destination:</td>
-            <td class="val-col"><?= htmlspecialchars($req['purpose']) ?></td>
-          </tr>
-          <tr>
-            <td class="label-col">Date Requested:</td>
-            <td class="val-col"><?= date('F j, Y g:i A', strtotime($req['created_at'])) ?></td>
-          </tr>
-          <?php if (!empty($req['remarks'])): ?>
-          <tr>
-            <td class="label-col">Registrar Remarks:</td>
-            <td class="val-col" style="color: #b45309;"><?= htmlspecialchars($req['remarks']) ?></td>
-          </tr>
-          <?php endif; ?>
-        </tbody>
-      </table>
+    <div class="stub-note">
+      Note: Release date will automatically be moved to the nearest working day in case of holiday/suspension.
     </div>
 
-    <!-- Instructions for Student -->
-    <div class="instructions-box">
-      <strong>⚠️ Mga Tagubilin sa Pag-claim ng Dokumento (Claiming Guidelines):</strong>
-      <ol>
-        <li>Ipakita ang <strong>Official Claim Slip</strong> na ito (maaaring ipakita sa screen ng inyong smartphone o magdala ng printed copy) sa **Office of the Registrar**.</li>
-        <li>Magpakita ng <strong>Valid School ID</strong> (o Government-Issued ID para sa mga Alumni) bilang patunay ng pagkakakilanlan.</li>
-        <li>Kung kinatawan (Representative / Magulang) ang kukuha sa inyong ngalan: Magdala ng <em>Authorization Letter</em> na may lagda ng estudyante kalakip ang photocopy ng ID ng estudyante at ID ng kinatawan.</li>
-      </ol>
-    </div>
-
-    <!-- Footer Security Stamp -->
-    <div class="slip-footer">
-      <div>
-        Generated by <strong>i-AdminConnect Portal</strong> &bull; <?= date('F j, Y g:i A') ?><br>
-        <span class="security-hash-text">Code: <?= htmlspecialchars($claim_code) ?></span>
-      </div>
-      <div style="text-align: right;">
-        <span style="color: #15803d; font-weight: 800;">Taguig Science High School</span><br>
-        Official Registrar Document Release Slip
+    <div class="processed-by-row">
+      <div class="processed-block">
+        <div class="processed-title">Processed by:</div>
+        <div class="processed-name"><?= htmlspecialchars($processed_by_str) ?></div>
       </div>
     </div>
   </div>

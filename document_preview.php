@@ -99,13 +99,19 @@ function extract_bullet($text, $label) {
     return '';
 }
 
+function sanitize_person_name($name) {
+    // Remove test role tags like "(TEACHER V)" or unclosed "(TEACHER V"
+    $clean = preg_replace('/\([^)]*\)?/', '', (string)$name);
+    return trim(preg_replace('/\s+/', ' ', $clean));
+}
+
 function format_last_name($full_name) {
-    $full_name = trim($full_name);
-    if (strpos($full_name, ',') !== false) {
-        return trim(explode(',', $full_name)[0]);
+    $clean = sanitize_person_name($full_name);
+    if (strpos($clean, ',') !== false) {
+        return trim(explode(',', $clean)[0]);
     }
-    $parts = preg_split('/\s+/', $full_name);
-    return end($parts);
+    $parts = preg_split('/\s+/', $clean);
+    return end($parts) ?: $clean;
 }
 
 $issue_ts = time();
@@ -120,7 +126,7 @@ $with_comp_notice = false;
 if ($doc_code === 'COE') {
     $sal = $data['salutation'] ?? (extract_bullet($notes_raw, 'Title / Salutation') ?: 'Mr.');
     $sal_upper = strtoupper($sal);
-    $emp_name = $data['full_name'] ?? (extract_bullet($notes_raw, 'Full Name') ?: $req['full_name']);
+    $emp_name = sanitize_person_name($data['full_name'] ?? (extract_bullet($notes_raw, 'Full Name') ?: $req['full_name']));
     $emp_name_upper = strtoupper($emp_name);
     $emp_num = $data['emp_number'] ?? (extract_bullet($notes_raw, 'Employee Number') ?: ($req['id_number'] ?: '________'));
     $emp_pos = $data['position'] ?? (extract_bullet($notes_raw, 'Position') ?: 'Teacher I');
@@ -138,17 +144,17 @@ if ($doc_code === 'COE') {
     $pronoun_obj = (stripos($sal, 'Ms') !== false || stripos($sal, 'Mrs') !== false) ? 'her' : 'him';
     $purpose_raw = trim($data['purpose'] ?? $req['purpose']);
     $purpose_clause = !empty($purpose_raw)
-        ? htmlspecialchars($purpose_raw) . ", or whatever legal purpose may serve {$pronoun_obj} best"
-        : "whatever legal purpose may serve {$pronoun_obj} best";
+        ? htmlspecialchars($purpose_raw) . ", or <u>whatever legal purpose may serve {$pronoun_obj} best</u>"
+        : "<u>whatever legal purpose may serve {$pronoun_obj} best</u>";
 
     $auto_body_html = '
       <p style="text-align: right; margin: 0 0 26px 0; font-family: \'Bookman Old Style\', Georgia, serif; font-size: 11.5pt;">' . htmlspecialchars($issue_date_full) . '</p>
-      <h2 style="text-align: center; font-family: \'Bookman Old Style\', Georgia, serif; font-size: 16pt; font-weight: 700; margin: 0 0 28px 0; letter-spacing: 0.5px;">CERTIFICATION OF EMPLOYMENT</h2>
+      <h2 style="text-align: center; font-family: \'Bookman Old Style\', Georgia, serif; font-size: 17pt; font-weight: 700; font-style: italic; margin: 0 0 28px 0; letter-spacing: 0.5px;">CERTIFICATION OF EMPLOYMENT</h2>
       <p style="text-align: justify; text-indent: 42px; font-family: \'Bookman Old Style\', Georgia, serif; font-size: 11.5pt; line-height: 1.85; margin: 0 0 20px 0;">
-        This is to certify that <strong>' . htmlspecialchars($sal_upper . ' ' . $emp_name_upper) . '</strong> is an employee of Taguig Science High School since <strong>' . htmlspecialchars($date_hired_fmt) . '</strong>, to present, holding a regular permanent position as <strong>' . htmlspecialchars($emp_pos . ' ' . $emp_step) . '</strong>, ' . htmlspecialchars($emp_sg_formatted) . ' with employee number <strong>' . htmlspecialchars($emp_num) . '</strong>.
+        This is to certify that <strong>' . htmlspecialchars($sal_upper . ' ' . $emp_name_upper) . '</strong> is an employee of Taguig Science High School since ' . htmlspecialchars($date_hired_fmt) . ', to present, holding a regular permanent position as ' . htmlspecialchars($emp_pos . ' ' . $emp_step) . ', ' . htmlspecialchars($emp_sg_formatted) . ' with employee number ' . htmlspecialchars($emp_num) . '.
       </p>
       <p style="text-align: justify; text-indent: 42px; font-family: \'Bookman Old Style\', Georgia, serif; font-size: 11.5pt; line-height: 1.85; margin: 0 0 56px 0;">
-        This certification is issued upon the request of <strong>' . htmlspecialchars($sal . ' ' . $last_name) . '</strong> for ' . $purpose_clause . '.
+        This certification is issued upon the request of ' . htmlspecialchars($sal . ' ' . $last_name) . ' for ' . $purpose_clause . '.
       </p>
       <div style="text-align: center; margin-top: 48px; font-family: \'Bookman Old Style\', Georgia, serif;">
         <div style="font-weight: 700; font-size: 11.5pt; text-transform: uppercase;">DONALD S. BRUNO</div>
@@ -157,7 +163,7 @@ if ($doc_code === 'COE') {
     ';
 
 } elseif ($doc_code === 'GMC') {
-    $stu_name = $data['full_name'] ?? (extract_bullet($notes_raw, 'Full Name') ?: $req['full_name']);
+    $stu_name = sanitize_person_name($data['full_name'] ?? (extract_bullet($notes_raw, 'Full Name') ?: $req['full_name']));
     $stu_name_upper = strtoupper($stu_name);
     $stu_sex = $data['sex'] ?? (extract_bullet($notes_raw, 'Sex') ?: 'Male');
     $pronoun_poss = (strtolower($stu_sex) === 'female') ? 'her' : 'his';
@@ -172,7 +178,6 @@ if ($doc_code === 'COE') {
     $purpose_upper = strtoupper($data['purpose_school'] ?? (extract_bullet($notes_raw, 'Destination / Purpose') ?: $req['purpose']));
 
     if ($is_grad) {
-        // Format academic track string intelligently
         $track_desc = $sec_strand;
         if (stripos($sec_strand, 'STEM') !== false && stripos($sec_strand, 'Academic Track') === false) {
             $track_desc = "Grade-12 Senior High School student of Academic Track: STEM STRAND";
@@ -182,25 +187,25 @@ if ($doc_code === 'COE') {
             $track_desc = "Grade-12 Senior High School student of Academic Track: HUMSS STRAND";
         }
 
-        $p1 = "This is to certify that <strong>" . htmlspecialchars($stu_name_upper) . "</strong> " . htmlspecialchars($track_desc) . ", had graduated in this Institution last <strong>" . htmlspecialchars($grad_date_fmt) . "</strong>.";
+        $p1 = "This is to certify that <strong><u>" . htmlspecialchars($stu_name_upper) . "</u></strong> " . htmlspecialchars($track_desc) . ", had graduated in this Institution last " . htmlspecialchars($grad_date_fmt) . ".";
     } else {
         $cur_y = (int)date('Y');
         $cur_m = (int)date('n');
         $sy_start = ($cur_m >= 6) ? $cur_y : ($cur_y - 1);
         $current_sy = "{$sy_start}-" . ($sy_start + 1);
-        $p1 = "This is to certify that <strong>" . htmlspecialchars($stu_name_upper) . "</strong> is a <strong>" . htmlspecialchars($sec_strand) . "</strong> student in this Institution for the <strong>School Year " . htmlspecialchars($current_sy) . "</strong>.";
+        $p1 = "This is to certify that <strong><u>" . htmlspecialchars($stu_name_upper) . "</u></strong> is a " . htmlspecialchars($sec_strand) . " student in this Institution for the School Year " . htmlspecialchars($current_sy) . ".";
     }
 
     $auto_body_html = '
-      <h2 style="text-align: center; font-family: \'Bookman Old Style\', Georgia, serif; font-size: 19pt; font-weight: 700; margin: 14px 0 32px 0; letter-spacing: 6px;">CERTIFICATION</h2>
+      <h2 style="text-align: center; font-family: \'Bookman Old Style\', Georgia, serif; font-size: 19pt; font-weight: 700; font-style: italic; margin: 14px 0 34px 0; letter-spacing: 5px;">C E R T I F I C A T I O N</h2>
       <p style="text-align: justify; text-indent: 42px; font-family: \'Bookman Old Style\', Georgia, serif; font-size: 11.5pt; line-height: 1.85; margin: 0 0 18px 0;">
         ' . $p1 . '
       </p>
       <p style="text-align: justify; text-indent: 42px; font-family: \'Bookman Old Style\', Georgia, serif; font-size: 11.5pt; line-height: 1.85; margin: 0 0 18px 0;">
-        This is to further certify that the above-mentioned student has not been subjected to any disciplinary action during <strong>' . htmlspecialchars($pronoun_poss) . '</strong> stay in this school.
+        This is to further certify that the above-mentioned student has not been subjected to any disciplinary action during ' . htmlspecialchars($pronoun_poss) . ' stay in this school.
       </p>
       <p style="text-align: justify; text-indent: 42px; font-family: \'Bookman Old Style\', Georgia, serif; font-size: 11.5pt; line-height: 1.85; margin: 0 0 54px 0;">
-        This certification is issued on the <strong>' . htmlspecialchars($issue_day_ord) . ' day of ' . htmlspecialchars($issue_month_year) . '</strong> at Taguig Science High School (TSHS), Barangay San Miguel, Taguig City, for <strong>' . htmlspecialchars($purpose_upper) . '</strong>.
+        This certification is issued on the ' . htmlspecialchars($issue_day_ord) . ' day of ' . htmlspecialchars($issue_month_year) . ' at Taguig Science High School (TSHS), Barangay San Miguel, Taguig City, for <strong><u>' . htmlspecialchars($purpose_upper) . '</u></strong>.
       </p>
       <div style="text-align: center; margin-top: 52px; font-family: \'Bookman Old Style\', Georgia, serif;">
         <div style="font-weight: 700; font-size: 11.5pt; text-transform: uppercase;">VIRGINIA V. BAYANI</div>
@@ -210,7 +215,7 @@ if ($doc_code === 'COE') {
 
 } elseif ($doc_code === 'CR') {
     $sal = $data['salutation'] ?? 'Ms.';
-    $fac_name = $data['full_name'] ?? $req['full_name'];
+    $fac_name = sanitize_person_name($data['full_name'] ?? $req['full_name']);
     $fac_name_upper = strtoupper($fac_name);
     $fac_pos = $data['position'] ?? 'Teacher II';
     $yrs_count = (int)($data['years_count'] ?? 3);
@@ -403,32 +408,30 @@ if ($is_staff && isset($_GET['export']) && $_GET['export'] === 'word') {
       overflow: hidden;
     }
 
-    /* Official DepEd & TagSci Header */
+    /* Official DepEd & TagSci Header (Centered Top Logo Layout matching Original TagSci Word Templates) */
     .doc-header {
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      position: relative;
+      text-align: center;
       padding-bottom: 10px;
-      border-bottom: 1.8px solid #1e293b;
+      border-bottom: 1.8px solid #0f172a;
       margin-bottom: 24px;
     }
-    .doc-header-logo-left {
-      position: absolute;
-      left: 10px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 84px;
-      height: 84px;
+    .doc-header-logo-top {
+      width: 68px;
+      height: 68px;
       object-fit: contain;
+      margin-bottom: 4px;
     }
     .doc-header-text {
       text-align: center;
       color: #0f172a;
-      line-height: 1.25;
+      line-height: 1.22;
     }
     .hdr-republic { font-family: 'UnifrakturMaguntia', 'Old English Text MT', Georgia, serif; font-size: 11.5pt; }
-    .hdr-deped { font-family: 'UnifrakturMaguntia', 'Old English Text MT', Georgia, serif; font-size: 18.5pt; margin-top: 1px; }
+    .hdr-deped { font-family: 'UnifrakturMaguntia', 'Old English Text MT', Georgia, serif; font-size: 18pt; margin-top: 1px; }
     .hdr-ncr { font-family: 'Cinzel', 'Trajan Pro', Georgia, serif; font-size: 9.5pt; font-weight: 800; letter-spacing: 0.6px; margin-top: 2px; }
     .hdr-div { font-family: Tahoma, Arial, sans-serif; font-size: 9.5pt; font-weight: 700; letter-spacing: 0.3px; }
     .hdr-school { font-family: 'Cinzel', 'Trajan Pro', Georgia, serif; font-size: 13pt; font-weight: 800; letter-spacing: 0.5px; margin-top: 1px; }
@@ -450,32 +453,30 @@ if ($is_staff && isset($_GET['export']) && $_GET['export'] === 'word') {
       background: #fafcff;
     }
 
-    /* Official Footer */
+    /* Official Footer (Logos Left + Contact Beside Logos, matching Original TagSci Word Templates) */
     .doc-footer {
       margin-top: 32px;
       padding-top: 8px;
     }
-    .footer-motto {
-      text-align: center;
-      font-family: 'Bradley Hand ITC', 'Comic Sans MS', cursive;
-      font-style: italic;
-      font-weight: 700;
-      font-size: 13pt;
-      color: #1e293b;
-      margin-bottom: 6px;
-    }
     .footer-bar {
-      border-top: 1.5px solid #334155;
+      border-top: 1.5px solid #0f172a;
       padding-top: 10px;
       display: flex;
-      justify-content: space-between;
+      justify-content: flex-start;
       align-items: center;
-      gap: 12px;
+      gap: 14px;
       flex-wrap: wrap;
     }
+    .footer-logos {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .footer-logos img.seal-bagong { height: 54px; object-fit: contain; }
+    .footer-logos img.seal-tagsci { height: 54px; object-fit: contain; }
     .footer-contact {
       font-size: 8.5pt;
-      color: #1e293b;
+      color: #0f172a;
       line-height: 1.55;
     }
     .footer-contact-row {
@@ -488,21 +489,32 @@ if ($is_staff && isset($_GET['export']) && $_GET['export'] === 'word') {
       height: 13px;
       object-fit: contain;
     }
-    .footer-logos {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .footer-logos img.seal-tagsci { height: 54px; object-fit: contain; }
-    .footer-logos img.seal-matatag { height: 52px; object-fit: contain; }
 
-    /* Strict Anti-Print Delimitation Watermark for Non-Staff */
+    /* Strict Anti-Print & Anti-Screenshot Delimitation for Non-Staff */
     <?php if (!$is_staff): ?>
     .no-select-zone {
       -webkit-user-select: none;
       -moz-user-select: none;
       -ms-user-select: none;
       user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .paper-sheet.privacy-blur {
+      filter: blur(22px) brightness(0.6);
+      transition: filter 0.1s ease;
+    }
+    .privacy-shield-banner {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      background: rgba(15, 23, 42, 0.92);
+      color: #ffffff;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      font-family: sans-serif;
     }
     .watermark-overlay {
       position: absolute;
@@ -514,11 +526,11 @@ if ($is_staff && isset($_GET['export']) && $_GET['export'] === 'word') {
       justify-content: space-around;
       align-items: center;
       overflow: hidden;
-      opacity: 0.16;
+      opacity: 0.18;
     }
     .watermark-line {
       transform: rotate(-32deg);
-      font-size: 1.55rem;
+      font-size: 1.45rem;
       font-weight: 900;
       color: #b91c1c;
       letter-spacing: 3px;
@@ -553,8 +565,7 @@ if ($is_staff && isset($_GET['export']) && $_GET['export'] === 'word') {
 
     @media (max-width: 640px) {
       .paper-sheet { padding: 24px 20px; min-height: auto; }
-      .doc-header-logo-left { position: static; transform: none; width: 62px; height: 62px; margin-bottom: 6px; }
-      .doc-header { flex-direction: column; }
+      .doc-header-logo-top { width: 58px; height: 58px; }
     }
   </style>
 </head>
@@ -636,8 +647,21 @@ if ($is_staff && isset($_GET['export']) && $_GET['export'] === 'word') {
     </form>
   <?php endif; ?>
 
+  <!-- Privacy / Screenshot Shield Overlay (Non-Staff) -->
+  <?php if (!$is_staff): ?>
+    <div id="privacy-shield-banner" class="privacy-shield-banner">
+      <div>
+        <div style="font-size: 3rem; margin-bottom: 12px;">🔒</div>
+        <h2 style="margin: 0 0 8px 0;">View Protected (Anti-Screenshot &amp; Anti-Print Mode)</h2>
+        <p style="max-width: 480px; margin: 0 auto 18px auto; color: #cbd5e1; line-height: 1.5;">
+          Naka-blur o nakatago ang dokumento habang wala sa aktibong window upang maiwasan ang screen capture. I-click pabalik ang pahinang ito upang makita ang inyong draft.
+        </p>
+      </div>
+    </div>
+  <?php endif; ?>
+
   <!-- Official Document Paper Sheet -->
-  <div class="paper-sheet">
+  <div id="paper-sheet" class="paper-sheet">
     <?php if (!$is_staff): ?>
       <div class="watermark-overlay">
         <div class="watermark-line">VIEW ONLY &bull; NOT VALID WITHOUT DRY SEAL</div>
@@ -647,9 +671,9 @@ if ($is_staff && isset($_GET['export']) && $_GET['export'] === 'word') {
     <?php endif; ?>
 
     <div>
-      <!-- Official TagSci DepEd Header -->
+      <!-- Official TagSci DepEd Header (DepEd Seal Centered ON TOP) -->
       <div class="doc-header">
-        <img src="assets/templates/deped_seal.jpg" alt="DepEd Seal" class="doc-header-logo-left">
+        <img src="assets/templates/deped_seal.jpg" alt="DepEd Seal" class="doc-header-logo-top">
         <div class="doc-header-text">
           <div class="hdr-republic">Republic of the Philippines</div>
           <div class="hdr-deped">Department of Education</div>
@@ -665,10 +689,13 @@ if ($is_staff && isset($_GET['export']) && $_GET['export'] === 'word') {
       </div>
     </div>
 
-    <!-- Official TagSci Footer -->
+    <!-- Official TagSci Footer (Bagong Pilipinas + TagSci Seal on LEFT, Contacts right next to them) -->
     <div class="doc-footer">
-      <div class="footer-motto">&ldquo;Leading the Road to Excellence&rdquo;</div>
       <div class="footer-bar">
+        <div class="footer-logos">
+          <img src="assets/templates/bagong_pilipinas.png" alt="Bagong Pilipinas" class="seal-bagong">
+          <img src="assets/templates/tagsci_seal.png" alt="TagSci Seal" class="seal-tagsci">
+        </div>
         <div class="footer-contact">
           <div class="footer-contact-row">
             <img src="assets/templates/icon_location.jpg" alt="Location">
@@ -682,10 +709,6 @@ if ($is_staff && isset($_GET['export']) && $_GET['export'] === 'word') {
             <img src="assets/templates/icon_email.png" alt="Email">
             <span>tagscihs2004@deped.gov.ph</span>
           </div>
-        </div>
-        <div class="footer-logos">
-          <img src="assets/templates/tagsci_seal.png" alt="TagSci Seal" class="seal-tagsci">
-          <img src="assets/templates/deped_matatag_bagong_pilipinas.png" alt="DepEd MATATAG and Bagong Pilipinas" class="seal-matatag">
         </div>
       </div>
     </div>
@@ -703,14 +726,55 @@ if ($is_staff && isset($_GET['export']) && $_GET['export'] === 'word') {
       }
     }
   <?php else: ?>
-    // Strict Anti-Print / Anti-Save Protection for Requesters (Option B Delimitation)
-    document.addEventListener('contextmenu', function(e) {
-      e.preventDefault();
+    // Strict Anti-Print, Anti-Save & Anti-Screenshot Deterrence for Requesters
+    const sheetEl = document.getElementById('paper-sheet');
+    const shieldEl = document.getElementById('privacy-shield-banner');
+
+    function activatePrivacyBlur() {
+      if (sheetEl) sheetEl.classList.add('privacy-blur');
+      if (shieldEl) shieldEl.style.display = 'flex';
+    }
+    function deactivatePrivacyBlur() {
+      if (sheetEl) sheetEl.classList.remove('privacy-blur');
+      if (shieldEl) shieldEl.style.display = 'none';
+    }
+
+    window.addEventListener('blur', activatePrivacyBlur);
+    window.addEventListener('focus', deactivatePrivacyBlur);
+    document.addEventListener('visibilitychange', function() {
+      if (document.hidden) activatePrivacyBlur();
+      else deactivatePrivacyBlur();
     });
+
+    document.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('copy', e => { e.preventDefault(); });
+    document.addEventListener('cut', e => { e.preventDefault(); });
+    document.addEventListener('dragstart', e => { e.preventDefault(); });
+
+    document.addEventListener('keyup', function(e) {
+      if (e.key === 'PrintScreen' || e.keyCode === 44) {
+        activatePrivacyBlur();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText('Screenshot disabled per TagSci School Head Policy.').catch(() => {});
+        }
+        alert('Bawal ang pag-screenshot o pag-print ng dokumento base sa patakaran ng School Head. View-only lamang ito; kunin ang hard copy sa opisina.');
+        deactivatePrivacyBlur();
+      }
+    });
+
     document.addEventListener('keydown', function(e) {
-      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'p' || e.key.toLowerCase() === 's')) {
+      const k = (e.key || '').toLowerCase();
+      if (
+        e.key === 'PrintScreen' || e.keyCode === 44 ||
+        e.key === 'F12' ||
+        ((e.ctrlKey || e.metaKey) && ['p', 's', 'c', 'u'].includes(k)) ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && ['s', 'i', 'j', 'c'].includes(k)) ||
+        (e.metaKey && e.shiftKey && k === 's')
+      ) {
         e.preventDefault();
-        alert('Printing and downloading are disabled per TagSci School Head Delimitation Policy. Please claim your official dry-sealed hard copy at the office.');
+        activatePrivacyBlur();
+        alert('Bawal ang pag-print, pag-save, o pag-screenshot ng dokumentong ito base sa patakaran ng School Head. View-only lamang ito.');
+        setTimeout(deactivatePrivacyBlur, 600);
       }
     });
   <?php endif; ?>

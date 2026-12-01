@@ -1,7 +1,8 @@
 <?php
 // ==============================================================================
 // i-AdminConnect Official SF10 / Form 137 Claim Stub
-// Exact Taguig Science High School Word Template Format
+// Exact Taguig Science High School Word Template Format (Top-Centered DepEd Seal)
+// Strictly View-Only for Students/Teachers (Printing & Screenshots Restricted to Admin/Registrar)
 // ==============================================================================
 require_once __DIR__ . '/config/db_conn.php';
 
@@ -35,7 +36,6 @@ if (!$is_staff && $curr_user_id !== (int)$req['user_id']) {
     die("<div style='font-family: sans-serif; padding: 30px; text-align: center; color: #dc2626;'><h3>Access Denied</h3><p>You are not authorized to view this SF10/Form 137 Claim Stub.</p><p><a href='dashboard.php'>&laquo; Return to Dashboard</a></p></div>");
 }
 
-// Parse structured_data JSON or fallback to legacy additional_notes
 $sdata = [];
 if (!empty($req['structured_data'])) {
     $dec = json_decode($req['structured_data'], true);
@@ -50,7 +50,9 @@ function stub_extract($text, $label) {
     return '';
 }
 
-$stu_name = $sdata['full_name'] ?? $req['full_name'];
+$stu_name = preg_replace('/\([^)]*\)?/', '', (string)($sdata['full_name'] ?? $req['full_name']));
+$stu_name = trim(preg_replace('/\s+/', ' ', $stu_name));
+
 $recent_sec = $sdata['recent_section'] ?? (stub_extract($notes_raw, 'Recent Section') ?: stub_extract($notes_raw, 'Section / Strand') ?: ($req['section'] ?: ''));
 $grad_yr = $sdata['year_graduated'] ?? stub_extract($notes_raw, 'Year Graduated / Last SY');
 $last_sy_section = '';
@@ -123,9 +125,9 @@ $processed_by_str = !empty($req['processed_by']) ? $req['processed_by'] : 'Pendi
     .stub-info-banner {
       max-width: 720px;
       margin: 0 auto 14px auto;
-      background: #eff6ff;
-      border: 1.5px solid #93c5fd;
-      color: #1e40af;
+      background: <?= $is_staff ? '#eff6ff' : '#fef2f2' ?>;
+      border: 1.5px solid <?= $is_staff ? '#93c5fd' : '#fca5a5' ?>;
+      color: <?= $is_staff ? '#1e40af' : '#991b1b' ?>;
       padding: 12px 16px;
       border-radius: 10px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -133,52 +135,54 @@ $processed_by_str = !empty($req['processed_by']) ? $req['processed_by'] : 'Pendi
       line-height: 1.45;
     }
 
-    /* Official Claim Stub Card (Exact TagSci Word Table Box Layout) */
+    /* Official Claim Stub Card (Exact TagSci Word Template Box with Top-Centered DepEd Seal) */
     .stub-box {
       max-width: 720px;
       margin: 0 auto;
       background: #ffffff;
       border: 2px solid #0f172a;
-      padding: 26px 32px 24px 32px;
+      padding: 20px 30px 24px 30px;
       box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
       position: relative;
+      overflow: hidden;
     }
     .stub-header {
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      position: relative;
-      margin-bottom: 12px;
+      text-align: center;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #0f172a;
+      margin-bottom: 10px;
     }
     .stub-logo {
-      position: absolute;
-      left: 16px;
-      top: 0;
-      width: 72px;
-      height: 72px;
+      width: 64px;
+      height: 64px;
       object-fit: contain;
+      margin-bottom: 4px;
     }
     .stub-header-text {
       text-align: center;
       line-height: 1.22;
     }
-    .h-rep { font-family: 'UnifrakturMaguntia', 'Old English Text MT', Georgia, serif; font-size: 10.5pt; }
-    .h-dep { font-family: 'UnifrakturMaguntia', 'Old English Text MT', Georgia, serif; font-size: 15.5pt; }
+    .h-rep { font-family: 'UnifrakturMaguntia', 'Old English Text MT', Georgia, serif; font-size: 11pt; }
+    .h-dep { font-family: 'UnifrakturMaguntia', 'Old English Text MT', Georgia, serif; font-size: 16pt; }
     .h-ncr { font-family: 'Cinzel', 'Trajan Pro', Georgia, serif; font-size: 8.5pt; font-weight: 800; letter-spacing: 0.5px; margin-top: 2px; }
     .h-div { font-family: Tahoma, Arial, sans-serif; font-size: 8.5pt; font-weight: 700; }
-    .h-sch { font-family: 'Cinzel', 'Trajan Pro', Georgia, serif; font-size: 11.5pt; font-weight: 800; margin-top: 1px; }
+    .h-sch { font-family: 'Cinzel', 'Trajan Pro', Georgia, serif; font-size: 12pt; font-weight: 800; margin-top: 1px; }
 
     .stub-date-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-top: 10px;
-      margin-bottom: 10px;
+      margin-top: 6px;
+      margin-bottom: 8px;
       font-size: 10pt;
     }
     .ref-pill {
       font-family: monospace;
-      font-size: 9.5pt;
+      font-size: 9pt;
       font-weight: 800;
       background: #f1f5f9;
       padding: 2px 8px;
@@ -188,25 +192,25 @@ $processed_by_str = !empty($req['processed_by']) ? $req['processed_by'] : 'Pendi
     .underline-val {
       border-bottom: 1px solid #0f172a;
       display: inline-block;
-      padding: 0 8px 1px 8px;
+      padding: 0 10px 1px 10px;
       font-weight: 700;
     }
 
     .stub-title {
       text-align: center;
       font-family: Arial, Helvetica, sans-serif;
-      font-size: 13pt;
+      font-size: 12.5pt;
       font-weight: 900;
-      letter-spacing: 0.6px;
-      margin: 10px 0 16px 0;
+      letter-spacing: 0.5px;
+      margin: 8px 0 14px 0;
       text-transform: uppercase;
     }
 
     .stub-fields {
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      margin-bottom: 24px;
+      gap: 9px;
+      margin-bottom: 20px;
       font-size: 11pt;
     }
     .field-row {
@@ -233,7 +237,7 @@ $processed_by_str = !empty($req['processed_by']) ? $req['processed_by'] : 'Pendi
       justify-content: space-between;
       align-items: flex-end;
       gap: 20px;
-      margin-top: 26px;
+      margin-top: 22px;
       margin-bottom: 14px;
       flex-wrap: wrap;
     }
@@ -243,15 +247,14 @@ $processed_by_str = !empty($req['processed_by']) ? $req['processed_by'] : 'Pendi
     }
     .sig-line {
       border-bottom: 1px solid #0f172a;
-      height: 20px;
+      height: 18px;
       margin-bottom: 3px;
     }
     .sig-caption {
-      font-size: 8pt;
-      font-family: Arial, Helvetica, sans-serif;
+      font-size: 8.5pt;
     }
     .release-date-block {
-      font-size: 10.5pt;
+      font-size: 11.5pt;
       font-weight: 700;
     }
     .release-date-val {
@@ -260,31 +263,35 @@ $processed_by_str = !empty($req['processed_by']) ? $req['processed_by'] : 'Pendi
       color: #1d4ed8;
     }
 
-    .stub-note {
-      font-size: 8pt;
-      font-weight: 700;
-      font-family: Arial, Helvetica, sans-serif;
-      margin-bottom: 14px;
-      color: #0f172a;
-    }
-
-    .processed-by-row {
+    /* Bottom Row matching Screenshot 4: Rectangular Boxed Note (left) & Processed by (right) */
+    .stub-bottom-row {
       display: flex;
-      justify-content: flex-end;
-      margin-top: 10px;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .stub-note-boxed {
+      border: 1px solid #0f172a;
+      padding: 7px 10px;
+      max-width: 365px;
+      font-size: 8.5pt;
+      line-height: 1.35;
+      color: #0f172a;
     }
     .processed-block {
       text-align: center;
       min-width: 240px;
     }
     .processed-title {
-      font-size: 11pt;
+      font-size: 11.5pt;
       font-weight: 700;
       text-align: left;
-      margin-bottom: 12px;
+      margin-bottom: 18px;
     }
     .processed-name {
-      border-bottom: 1px solid #0f172a;
+      border-bottom: 1.5px solid #0f172a;
       font-weight: 700;
       font-size: 10.5pt;
       padding: 0 8px 2px 8px;
@@ -292,20 +299,102 @@ $processed_by_str = !empty($req['processed_by']) ? $req['processed_by'] : 'Pendi
       text-transform: uppercase;
     }
 
+    <?php if (!$is_staff): ?>
+    .no-select-zone {
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .stub-box.privacy-blur {
+      filter: blur(20px) brightness(0.6);
+    }
+    .privacy-shield-banner {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      background: rgba(15, 23, 42, 0.92);
+      color: #ffffff;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      font-family: sans-serif;
+    }
+    .watermark-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-around;
+      align-items: center;
+      overflow: hidden;
+      opacity: 0.14;
+    }
+    .watermark-line {
+      transform: rotate(-24deg);
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: #b91c1c;
+      letter-spacing: 3px;
+      white-space: nowrap;
+      text-transform: uppercase;
+      font-family: sans-serif;
+      border: 2.5px solid #b91c1c;
+      padding: 4px 18px;
+      border-radius: 8px;
+    }
+    .print-blocked-msg { display: none; }
+    @media print {
+      body * { display: none !important; }
+      .print-blocked-msg {
+        display: block !important;
+        text-align: center;
+        padding: 60px 20px;
+        font-family: sans-serif;
+        color: #991b1b;
+        font-size: 16pt;
+        font-weight: bold;
+      }
+    }
+    <?php else: ?>
+    .print-blocked-msg { display: none; }
     @media print {
       body { background: #ffffff; padding: 0; }
       .screen-actions, .stub-info-banner { display: none !important; }
       .stub-box { box-shadow: none; max-width: 100%; border: 2px solid #000000; margin: 0; }
       .release-date-val { color: #000000; }
     }
+    <?php endif; ?>
+
     @media (max-width: 600px) {
       .stub-box { padding: 18px 16px; }
-      .stub-logo { position: static; margin-bottom: 6px; width: 58px; height: 58px; }
-      .stub-header { flex-direction: column; }
     }
   </style>
 </head>
-<body>
+<body class="<?= !$is_staff ? 'no-select-zone' : '' ?>">
+
+  <div class="print-blocked-msg">
+    ⛔ PRINTING DISABLED BY SCHOOL POLICY<br><br>
+    Official documents and claim stubs cannot be printed online by students.<br>
+    Please view and present your schedule or claim directly at Taguig Science High School Office of the Registrar.
+  </div>
+
+  <?php if (!$is_staff): ?>
+    <div id="privacy-shield-banner" class="privacy-shield-banner">
+      <div>
+        <div style="font-size: 3rem; margin-bottom: 12px;">🔒</div>
+        <h2 style="margin: 0 0 8px 0;">View Protected (Anti-Screenshot &amp; Anti-Print Mode)</h2>
+        <p style="max-width: 480px; margin: 0 auto 18px auto; color: #cbd5e1; line-height: 1.5;">
+          Naka-blur ang Claim Stub habang wala sa aktibong window upang maiwasan ang screen capture. I-click pabalik ang pahinang ito upang makita ang schedule.
+        </p>
+      </div>
+    </div>
+  <?php endif; ?>
 
   <!-- Screen Action Bar -->
   <div class="screen-actions">
@@ -315,17 +404,35 @@ $processed_by_str = !empty($req['processed_by']) ? $req['processed_by'] : 'Pendi
       </a>
       <a href="dashboard.php" class="btn-action btn-back">Dashboard</a>
     </div>
-    <button type="button" class="btn-action btn-print" onclick="window.print()">
-      🖨️ Print Claim Stub
-    </button>
+    <?php if ($is_staff): ?>
+      <button type="button" class="btn-action btn-print" onclick="window.print()">
+        🖨️ Print Claim Stub
+      </button>
+    <?php else: ?>
+      <span style="background: #fee2e2; color: #991b1b; padding: 6px 14px; border-radius: 20px; font-size: 0.78rem; font-weight: 800; border: 1px solid #fca5a5;">
+        🔒 View-Only Mode (No Print / No Screenshot)
+      </span>
+    <?php endif; ?>
   </div>
 
   <div class="stub-info-banner">
-    🎫 <strong>TagSci SF10 / Form 137 Claim Stub:</strong> Maaari itong ipakita sa inyong smartphone o i-print ng mag-aaral pagdating sa nakatakdang <strong>Release Date</strong> sa Office of the Registrar (kasama ang Valid ID).
+    <?php if ($is_staff): ?>
+      🎫 <strong>Registrar / Admin Copy:</strong> Maaari ninyong i-edit direkta ang anumang field kung kinakailangan o i-click ang <strong>Print Claim Stub</strong> para sa hard copy.
+    <?php else: ?>
+      🔒 <strong>TagSci SF10 / Form 137 Claim Stub (View Only):</strong> Puro pagtingin (View-Only) lamang ito base sa patakaran ng School Head. <strong>Ipinagbabawal ang pag-print o pag-screenshot.</strong> Ipakita lamang ang portal screen na ito sa Registrar kasama ang inyong Valid ID pagdating ng nakatakdang <strong>Release Date</strong>.
+    <?php endif; ?>
   </div>
 
   <!-- Exact TagSci SF10 / Form 137 Claim Stub -->
-  <div class="stub-box">
+  <div id="stub-box" class="stub-box">
+    <?php if (!$is_staff): ?>
+      <div class="watermark-overlay">
+        <div class="watermark-line">VIEW ONLY &bull; NO PRINT / NO SCREENSHOT</div>
+        <div class="watermark-line">TAGUIG SCIENCE HIGH SCHOOL REGISTRAR</div>
+      </div>
+    <?php endif; ?>
+
+    <!-- Top-Centered DepEd Seal Header matching Original Word Template -->
     <div class="stub-header">
       <img src="assets/templates/deped_seal_stub.png" alt="DepEd Seal" class="stub-logo">
       <div class="stub-header-text">
@@ -373,17 +480,71 @@ $processed_by_str = !empty($req['processed_by']) ? $req['processed_by'] : 'Pendi
       </div>
     </div>
 
-    <div class="stub-note">
-      Note: Release date will automatically be moved to the nearest working day in case of holiday/suspension.
-    </div>
-
-    <div class="processed-by-row">
+    <div class="stub-bottom-row">
+      <div class="stub-note-boxed">
+        <strong>Note:</strong> Release date will automatically be moved to the nearest working day in case of holiday/suspension.
+      </div>
       <div class="processed-block">
         <div class="processed-title">Processed by:</div>
         <div class="processed-name"><?= htmlspecialchars($processed_by_str) ?></div>
       </div>
     </div>
   </div>
+
+  <?php if (!$is_staff): ?>
+  <script>
+    const stubEl = document.getElementById('stub-box');
+    const shieldEl = document.getElementById('privacy-shield-banner');
+
+    function activatePrivacyBlur() {
+      if (stubEl) stubEl.classList.add('privacy-blur');
+      if (shieldEl) shieldEl.style.display = 'flex';
+    }
+    function deactivatePrivacyBlur() {
+      if (stubEl) stubEl.classList.remove('privacy-blur');
+      if (shieldEl) shieldEl.style.display = 'none';
+    }
+
+    window.addEventListener('blur', activatePrivacyBlur);
+    window.addEventListener('focus', deactivatePrivacyBlur);
+    document.addEventListener('visibilitychange', function() {
+      if (document.hidden) activatePrivacyBlur();
+      else deactivatePrivacyBlur();
+    });
+
+    document.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('copy', e => e.preventDefault());
+    document.addEventListener('cut', e => e.preventDefault());
+    document.addEventListener('dragstart', e => e.preventDefault());
+
+    document.addEventListener('keyup', function(e) {
+      if (e.key === 'PrintScreen' || e.keyCode === 44) {
+        activatePrivacyBlur();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText('Screenshot disabled per TagSci School Head Policy.').catch(() => {});
+        }
+        alert('Bawal ang pag-screenshot o pag-print base sa patakaran ng School Head. View-only lamang ito.');
+        deactivatePrivacyBlur();
+      }
+    });
+
+    document.addEventListener('keydown', function(e) {
+      const k = (e.key || '').toLowerCase();
+      if (
+        e.key === 'PrintScreen' || e.keyCode === 44 ||
+        e.key === 'F12' ||
+        ((e.ctrlKey || e.metaKey) && ['p', 's', 'c', 'u'].includes(k)) ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && ['s', 'i', 'j', 'c'].includes(k)) ||
+        (e.metaKey && e.shiftKey && k === 's')
+      ) {
+        e.preventDefault();
+        activatePrivacyBlur();
+        alert('Bawal ang pag-print, pag-save, o pag-screenshot base sa patakaran ng School Head. View-only lamang ito.');
+        setTimeout(deactivatePrivacyBlur, 600);
+      }
+    });
+  </script>
+  <?php endif; ?>
 
 </body>
 </html>

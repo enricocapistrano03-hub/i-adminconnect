@@ -59,12 +59,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'upload_csv') {
                 $row_index = 1;
 
                 $upsert_stmt = $pdo->prepare("INSERT INTO student_grades 
-                    (lrn, student_name, grade_level, section, school_year, semester, subject_code, subject_name, q1, q2, q3, q4, final_grade, remarks, teacher_name)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (lrn, student_name, student_age, student_sex, grade_level, section, school_year, semester, subject_category, subject_code, subject_name, q1, q2, q3, q4, final_grade, remarks, teacher_name)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON DUPLICATE KEY UPDATE
                         student_name = VALUES(student_name),
+                        student_age = COALESCE(VALUES(student_age), student_age),
+                        student_sex = COALESCE(VALUES(student_sex), student_sex),
                         grade_level = VALUES(grade_level),
                         section = VALUES(section),
+                        subject_category = VALUES(subject_category),
                         subject_code = VALUES(subject_code),
                         q1 = VALUES(q1),
                         q2 = VALUES(q2),
@@ -81,63 +84,74 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'upload_csv') {
                         $row_index++;
                         if (empty(array_filter($row))) continue; // skip blank rows
 
-                        // Extract by flexible column names
-                        $lrn = trim($row[$header_map['lrn'] ?? 0] ?? '');
-                        $name = trim($row[$header_map['studentname'] ?? ($header_map['name'] ?? 1)] ?? '');
-                        $grade = trim($row[$header_map['gradelevel'] ?? ($header_map['grade'] ?? 2)] ?? 'Grade 11');
-                        $section = trim($row[$header_map['section'] ?? 3] ?? '');
-                        $sy = trim($row[$header_map['schoolyear'] ?? ($header_map['sy'] ?? 4)] ?? $fallback_sy);
-                        $sem = trim($row[$header_map['semester'] ?? ($header_map['sem'] ?? 5)] ?? $fallback_sem);
-                        $code = trim($row[$header_map['subjectcode'] ?? ($header_map['code'] ?? 6)] ?? '');
-                        $subject = trim($row[$header_map['subjectname'] ?? ($header_map['subject'] ?? 7)] ?? '');
-                        
-                        $q1_raw = trim($row[$header_map['q1'] ?? 8] ?? '');
-                        $q2_raw = trim($row[$header_map['q2'] ?? 9] ?? '');
-                        $q3_raw = trim($row[$header_map['q3'] ?? 10] ?? '');
-                        $q4_raw = trim($row[$header_map['q4'] ?? 11] ?? '');
-                        $final_raw = trim($row[$header_map['finalgrade'] ?? ($header_map['final'] ?? 12)] ?? '');
-                        $remarks_raw = trim($row[$header_map['remarks'] ?? 13] ?? '');
-                        $teacher = trim($row[$header_map['teachername'] ?? ($header_map['teacher'] ?? 14)] ?? $default_teacher);
+                        $get_col = function($keys, $fallback_idx = null) use ($row, $header_map) {
+                            foreach ($keys as $k) {
+                                if (isset($header_map[$k]) && isset($row[$header_map[$k]])) {
+                                    return trim($row[$header_map[$k]]);
+                                }
+                            }
+                            if ($fallback_idx !== null && isset($row[$fallback_idx])) {
+                                return trim($row[$fallback_idx]);
+                            }
+                            return '';
+                        };
+
+                        $lrn = $get_col(['lrn']);
+                        $name = $get_col(['studentname', 'name']);
+                        $stu_age = $get_col(['age', 'studentage']);
+                        $stu_sex = strtoupper($get_col(['sex', 'studentsex', 'gender']));
+                        $grade = $get_col(['gradelevel', 'grade']) ?: 'Grade 11';
+                        $section = $get_col(['section', 'sectionstrand']);
+                        $sy = $get_col(['schoolyear', 'sy']) ?: $fallback_sy;
+                        $sem = $get_col(['semester', 'sem']) ?: $fallback_sem;
+                        $cat_raw = $get_col(['subjectcategory', 'category', 'subjecttype']);
+                        $subject_cat = (stripos($cat_raw, 'elective') !== false) ? 'Elective Subjects' : 'Core Subjects';
+                        $code = $get_col(['subjectcode', 'code']);
+                        $subject = $get_col(['subjectname', 'subject', 'learningareas']);
+
+                        $t1_raw = $get_col(['term1', 'q1', '1']);
+                        $t2_raw = $get_col(['term2', 'q2', '2']);
+                        $t3_raw = $get_col(['term3', 'q3', '3']);
+                        $t4_raw = $get_col(['term4', 'q4', '4']);
+                        $final_raw = $get_col(['finalgrade', 'final', 'finalrating']);
+                        $remarks_raw = $get_col(['remarks']);
+                        $teacher = $get_col(['advisername', 'adviser', 'teachername', 'teacher']) ?: $default_teacher;
 
                         if (empty($lrn) || empty($name) || empty($subject)) {
                             $skipped_count++;
                             continue;
                         }
 
-                        // Sanitize grades
-                        $q1 = (is_numeric($q1_raw) && $q1_raw >= 50 && $q1_raw <= 100) ? (float)$q1_raw : null;
-                        $q2 = (is_numeric($q2_raw) && $q2_raw >= 50 && $q2_raw <= 100) ? (float)$q2_raw : null;
-                        $q3 = (is_numeric($q3_raw) && $q3_raw >= 50 && $q3_raw <= 100) ? (float)$q3_raw : null;
-                        $q4 = (is_numeric($q4_raw) && $q4_raw >= 50 && $q4_raw <= 100) ? (float)$q4_raw : null;
+                        // Sanitize term grades
+                        $q1 = (is_numeric($t1_raw) && $t1_raw >= 50 && $t1_raw <= 100) ? (float)$t1_raw : null;
+                        $q2 = (is_numeric($t2_raw) && $t2_raw >= 50 && $t2_raw <= 100) ? (float)$t2_raw : null;
+                        $q3 = (is_numeric($t3_raw) && $t3_raw >= 50 && $t3_raw <= 100) ? (float)$t3_raw : null;
+                        $q4 = (is_numeric($t4_raw) && $t4_raw >= 50 && $t4_raw <= 100) ? (float)$t4_raw : null;
 
-                        // Calculate final grade if missing
+                        // Calculate Final Grade only if explicitly provided OR all 3 Terms are complete
                         if (is_numeric($final_raw) && $final_raw >= 50 && $final_raw <= 100) {
                             $final_grade = (float)$final_raw;
+                        } elseif ($q1 !== null && $q2 !== null && $q3 !== null) {
+                            $final_grade = round(($q1 + $q2 + $q3) / 3);
                         } else {
-                            $valid_quarters = array_filter([$q1, $q2, $q3, $q4], function($v) { return $v !== null; });
-                            if (!empty($valid_quarters)) {
-                                $final_grade = round(array_sum($valid_quarters) / count($valid_quarters));
-                            } else {
-                                $final_grade = null;
-                            }
+                            $final_grade = null;
                         }
 
-                        // Remarks
                         if (!empty($remarks_raw)) {
                             $remarks = $remarks_raw;
                         } elseif ($final_grade !== null) {
                             $remarks = ($final_grade >= 75) ? 'Passed' : 'Failed';
                         } else {
-                            $remarks = 'Pending';
+                            $remarks = '';
                         }
 
-                        // Check if row exists for count stats
                         $check_exist = $pdo->prepare("SELECT id FROM student_grades WHERE lrn = ? AND school_year = ? AND semester = ? AND subject_name = ?");
                         $check_exist->execute([$lrn, $sy, $sem, $subject]);
                         $exists = (bool)$check_exist->fetch();
 
                         $upsert_stmt->execute([
-                            $lrn, $name, $grade, $section, $sy, $sem, $code, $subject,
+                            $lrn, $name, ($stu_age !== '' ? $stu_age : null), ($stu_sex !== '' ? $stu_sex : null),
+                            $grade, $section, $sy, $sem, $subject_cat, $code, $subject,
                             $q1, $q2, $q3, $q4, $final_grade, $remarks, $teacher
                         ]);
 
@@ -170,17 +184,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'save_grade') {
     $edit_id = (int)($_POST['edit_id'] ?? 0);
     $lrn = trim($_POST['lrn'] ?? '');
     $student_name = trim($_POST['student_name'] ?? '');
+    $student_age = trim($_POST['student_age'] ?? '');
+    $student_sex = trim(strtoupper($_POST['student_sex'] ?? ''));
     $grade_level = trim($_POST['grade_level'] ?? 'Grade 11');
     $section = trim($_POST['section'] ?? '');
-    $school_year = trim($_POST['school_year'] ?? '2025-2026');
-    $semester = trim($_POST['semester'] ?? '1st Semester');
+    $school_year = trim($_POST['school_year'] ?? '2026-2027');
+    $semester = trim($_POST['semester'] ?? 'Term 1-3 (SY)');
+    $subject_category = trim($_POST['subject_category'] ?? 'Core Subjects');
     $subject_code = trim($_POST['subject_code'] ?? '');
     $subject_name = trim($_POST['subject_name'] ?? '');
     $q1_in = trim($_POST['q1'] ?? '');
     $q2_in = trim($_POST['q2'] ?? '');
     $q3_in = trim($_POST['q3'] ?? '');
     $q4_in = trim($_POST['q4'] ?? '');
-    $teacher_name = trim($_POST['teacher_name'] ?? ($user_role === 'teacher' ? $user_name : 'Faculty Staff'));
+    $teacher_name = trim($_POST['teacher_name'] ?? ($user_role === 'teacher' ? $user_name : 'Faculty Adviser'));
 
     if (empty($lrn) || empty($student_name) || empty($subject_name)) {
         $error_msg = "LRN, Student Name, and Subject Name are required fields.";
@@ -190,29 +207,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'save_grade') {
         $q3 = (is_numeric($q3_in) && $q3_in >= 50 && $q3_in <= 100) ? (float)$q3_in : null;
         $q4 = (is_numeric($q4_in) && $q4_in >= 50 && $q4_in <= 100) ? (float)$q4_in : null;
 
-        $valid_q = array_filter([$q1, $q2, $q3, $q4], function($v) { return $v !== null; });
-        $final_grade = !empty($valid_q) ? round(array_sum($valid_q) / count($valid_q)) : null;
-        $remarks = ($final_grade !== null) ? (($final_grade >= 75) ? 'Passed' : 'Failed') : 'Pending';
+        if ($q1 !== null && $q2 !== null && $q3 !== null) {
+            $final_grade = round(($q1 + $q2 + $q3) / 3);
+            $remarks = ($final_grade >= 75) ? 'Passed' : 'Failed';
+        } else {
+            $final_grade = null;
+            $remarks = '';
+        }
 
         if ($edit_id > 0) {
             $stmt = $pdo->prepare("UPDATE student_grades SET 
-                lrn = ?, student_name = ?, grade_level = ?, section = ?, school_year = ?, semester = ?, 
-                subject_code = ?, subject_name = ?, q1 = ?, q2 = ?, q3 = ?, q4 = ?, final_grade = ?, remarks = ?, teacher_name = ?
+                lrn = ?, student_name = ?, student_age = ?, student_sex = ?, grade_level = ?, section = ?, school_year = ?, semester = ?, 
+                subject_category = ?, subject_code = ?, subject_name = ?, q1 = ?, q2 = ?, q3 = ?, q4 = ?, final_grade = ?, remarks = ?, teacher_name = ?
                 WHERE id = ?");
             $stmt->execute([
-                $lrn, $student_name, $grade_level, $section, $school_year, $semester,
-                $subject_code, $subject_name, $q1, $q2, $q3, $q4, $final_grade, $remarks, $teacher_name, $edit_id
+                $lrn, $student_name, ($student_age !== '' ? $student_age : null), ($student_sex !== '' ? $student_sex : null),
+                $grade_level, $section, $school_year, $semester,
+                $subject_category, $subject_code, $subject_name, $q1, $q2, $q3, $q4, $final_grade, $remarks, $teacher_name, $edit_id
             ]);
-            log_audit_action($pdo, $user_name, $user_role, "Updated Grade ID {$edit_id}: {$student_name} - {$subject_name} ({$final_grade})");
+            log_audit_action($pdo, $user_name, $user_role, "Updated Grade ID {$edit_id}: {$student_name} - {$subject_name}");
             $success_msg = "Grade record for <strong>" . htmlspecialchars($student_name) . "</strong> ({$subject_name}) has been successfully updated!";
         } else {
             $stmt = $pdo->prepare("INSERT INTO student_grades 
-                (lrn, student_name, grade_level, section, school_year, semester, subject_code, subject_name, q1, q2, q3, q4, final_grade, remarks, teacher_name)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (lrn, student_name, student_age, student_sex, grade_level, section, school_year, semester, subject_category, subject_code, subject_name, q1, q2, q3, q4, final_grade, remarks, teacher_name)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON DUPLICATE KEY UPDATE
                     student_name = VALUES(student_name),
+                    student_age = COALESCE(VALUES(student_age), student_age),
+                    student_sex = COALESCE(VALUES(student_sex), student_sex),
                     grade_level = VALUES(grade_level),
                     section = VALUES(section),
+                    subject_category = VALUES(subject_category),
                     subject_code = VALUES(subject_code),
                     q1 = VALUES(q1),
                     q2 = VALUES(q2),
@@ -222,10 +247,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'save_grade') {
                     remarks = VALUES(remarks),
                     teacher_name = VALUES(teacher_name)");
             $stmt->execute([
-                $lrn, $student_name, $grade_level, $section, $school_year, $semester,
-                $subject_code, $subject_name, $q1, $q2, $q3, $q4, $final_grade, $remarks, $teacher_name
+                $lrn, $student_name, ($student_age !== '' ? $student_age : null), ($student_sex !== '' ? $student_sex : null),
+                $grade_level, $section, $school_year, $semester,
+                $subject_category, $subject_code, $subject_name, $q1, $q2, $q3, $q4, $final_grade, $remarks, $teacher_name
             ]);
-            log_audit_action($pdo, $user_name, $user_role, "Encoded New Grade: {$student_name} (LRN: {$lrn}) - {$subject_name} ({$final_grade})");
+            log_audit_action($pdo, $user_name, $user_role, "Encoded New Grade: {$student_name} (LRN: {$lrn}) - {$subject_name}");
             $success_msg = "Grade record for <strong>" . htmlspecialchars($student_name) . "</strong> ({$subject_name}) successfully encoded!";
         }
     }
@@ -418,11 +444,12 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
         <tr>
           <th>Student LRN &amp; Name</th>
           <th>Grade &amp; Section</th>
-          <th>School Year &amp; Sem</th>
-          <th>Subject Name</th>
-          <th style="text-align: center;">Q1</th>
-          <th style="text-align: center;">Q2</th>
-          <th style="text-align: center;">Final Rating</th>
+          <th>School Year</th>
+          <th>Subject &amp; Category</th>
+          <th style="text-align: center;">Term 1</th>
+          <th style="text-align: center;">Term 2</th>
+          <th style="text-align: center;">Term 3</th>
+          <th style="text-align: center;">Final Grade</th>
           <th style="text-align: center;">Remarks</th>
           <th style="text-align: center; min-width: 130px;">Action</th>
         </tr>
@@ -430,7 +457,7 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
       <tbody>
         <?php if (empty($grades_list)): ?>
           <tr>
-            <td colspan="9" style="text-align: center; color: #94a3b8; padding: 48px 20px;">
+            <td colspan="10" style="text-align: center; color: #94a3b8; padding: 48px 20px;">
               <div style="font-size: 2.2rem; margin-bottom: 8px;">📊</div>
               <div style="font-weight: 700; color: #475569; font-size: 1rem;">No grade records found</div>
               <div style="font-size: 0.85rem; color: #94a3b8; margin-top: 4px;">Click <strong>"Upload CSV / Excel"</strong> or <strong>"Encode Single Grade"</strong> to add records.</div>
@@ -438,10 +465,14 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
           </tr>
         <?php else: ?>
           <?php foreach ($grades_list as $row): 
-            $is_passed = (strtolower($row['remarks']) === 'passed');
-            $rem_bg = $is_passed ? '#ecfdf5' : '#fef2f2';
-            $rem_color = $is_passed ? '#047857' : '#b91c1c';
-            $rem_border = $is_passed ? '#a7f3d0' : '#fecaca';
+            $is_passed = (strtolower($row['remarks'] ?? '') === 'passed');
+            $has_rem = !empty(trim((string)($row['remarks'] ?? '')));
+            $rem_bg = !$has_rem ? '#f8fafc' : ($is_passed ? '#ecfdf5' : '#fef2f2');
+            $rem_color = !$has_rem ? '#64748b' : ($is_passed ? '#047857' : '#b91c1c');
+            $rem_border = !$has_rem ? '#e2e8f0' : ($is_passed ? '#a7f3d0' : '#fecaca');
+            $cat_label = $row['subject_category'] ?? 'Core Subjects';
+            $cat_bg = (stripos($cat_label, 'Elective') !== false) ? '#ede9fe' : '#e0f2fe';
+            $cat_col = (stripos($cat_label, 'Elective') !== false) ? '#6d28d9' : '#0369a1';
           ?>
             <tr>
               <td>
@@ -454,13 +485,16 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
               </td>
               <td>
                 <div style="font-weight: 600; color: #334155;"><?= htmlspecialchars($row['school_year']) ?></div>
-                <div style="font-size: 0.78rem; color: #64748b;"><?= htmlspecialchars($row['semester']) ?></div>
+                <div style="font-size: 0.76rem; color: #64748b;"><?= htmlspecialchars($row['semester']) ?></div>
               </td>
               <td>
                 <div style="font-weight: 600; color: #0f172a;"><?= htmlspecialchars($row['subject_name']) ?></div>
-                <?php if (!empty($row['subject_code'])): ?>
-                  <span style="font-size: 0.72rem; background: #f1f5f9; color: #475569; padding: 2px 6px; border-radius: 4px;"><?= htmlspecialchars($row['subject_code']) ?></span>
-                <?php endif; ?>
+                <div style="display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px;">
+                  <span style="font-size: 0.7rem; font-weight: 700; background: <?= $cat_bg ?>; color: <?= $cat_col ?>; padding: 1px 6px; border-radius: 4px;"><?= htmlspecialchars($cat_label) ?></span>
+                  <?php if (!empty($row['subject_code'])): ?>
+                    <span style="font-size: 0.7rem; background: #f1f5f9; color: #475569; padding: 1px 6px; border-radius: 4px;"><?= htmlspecialchars($row['subject_code']) ?></span>
+                  <?php endif; ?>
+                </div>
               </td>
               <td style="text-align: center; font-weight: 600; color: #334155;">
                 <?= ($row['q1'] !== null) ? number_format($row['q1'], 0) : '&ndash;' ?>
@@ -468,21 +502,28 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
               <td style="text-align: center; font-weight: 600; color: #334155;">
                 <?= ($row['q2'] !== null) ? number_format($row['q2'], 0) : '&ndash;' ?>
               </td>
-              <td style="text-align: center; font-weight: 800; font-size: 0.95rem; color: <?= ($row['final_grade'] >= 75) ? '#15803d' : '#b91c1c' ?>;">
+              <td style="text-align: center; font-weight: 600; color: #334155;">
+                <?= ($row['q3'] !== null) ? number_format($row['q3'], 0) : '&ndash;' ?>
+              </td>
+              <td style="text-align: center; font-weight: 800; font-size: 0.95rem; color: <?= ($row['final_grade'] !== null && $row['final_grade'] >= 75) ? '#15803d' : ($row['final_grade'] !== null ? '#b91c1c' : '#64748b') ?>;">
                 <?= ($row['final_grade'] !== null) ? number_format($row['final_grade'], 0) : '&ndash;' ?>
               </td>
               <td style="text-align: center;">
-                <span style="background: <?= $rem_bg ?>; color: <?= $rem_color ?>; border: 1px solid <?= $rem_border ?>; padding: 3px 8px; border-radius: 6px; font-size: 0.74rem; font-weight: 800;">
-                  <?= htmlspecialchars($row['remarks']) ?>
-                </span>
+                <?php if ($has_rem): ?>
+                  <span style="background: <?= $rem_bg ?>; color: <?= $rem_color ?>; border: 1px solid <?= $rem_border ?>; padding: 3px 8px; border-radius: 6px; font-size: 0.74rem; font-weight: 800;">
+                    <?= htmlspecialchars($row['remarks']) ?>
+                  </span>
+                <?php else: ?>
+                  <span style="color: #94a3b8; font-size: 0.75rem;">In Progress</span>
+                <?php endif; ?>
               </td>
               <td style="text-align: center; white-space: nowrap;">
                 <button type="button" 
                   class="btn-primary-cta" 
                   style="padding: 6px 10px; font-size: 0.78rem; background: #f8fafc; color: #0284c7; border: 1px solid #bae6fd; box-shadow: none;"
                   onclick='viewStudentCard(<?= json_encode($row['lrn']) ?>, <?= json_encode($row['student_name']) ?>, <?= json_encode($row['school_year']) ?>, <?= json_encode($row['semester']) ?>)'
-                  title="View Official SF9 / Report Card">
-                  📜 SF9
+                  title="View Learner's Performance Report">
+                  📜 Report
                 </button>
                 <button type="button" 
                   class="btn-primary-cta" 
@@ -520,12 +561,12 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
     </div>
 
     <p style="font-size: 0.88rem; color: #64748b; margin-top: 0; line-height: 1.5;">
-      Upload an official grading sheet in CSV format. If your file is in Excel (.xlsx), simply click <strong>File &gt; Save As &gt; CSV (Comma delimited)</strong>.
+      Upload an official TagSci Term 1&ndash;3 grading sheet in CSV format. If your file is in Excel (.xlsx), click <strong>File &gt; Save As &gt; CSV (Comma delimited)</strong>.
     </p>
 
     <div style="background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 12px; padding: 18px; margin-bottom: 20px; text-align: center;">
       <div style="font-size: 0.84rem; color: #475569; margin-bottom: 10px;">
-        💡 Kailangan ng tamang template para walang error sa pag-upload?
+        💡 Kailangan ng bagong TagSci Term 1&ndash;3 CSV template?
       </div>
       <a href="download_grade_template.php" style="display: inline-flex; align-items: center; gap: 6px; background: #ffffff; color: #0284c7; border: 1.5px solid #0284c7; padding: 8px 16px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; text-decoration: none;">
         📥 Download Official CSV Template (.csv)
@@ -544,16 +585,17 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px;">
         <div>
           <label style="display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 6px; color: #334155;">Default School Year</label>
-          <input type="text" name="fallback_school_year" value="2025-2026" class="form-control" placeholder="2025-2026">
+          <input type="text" name="fallback_school_year" value="2026-2027" class="form-control" placeholder="2026-2027">
           <small style="color: #64748b; font-size: 0.74rem;">Gagamitin kung walang SY column sa CSV</small>
         </div>
         <div>
-          <label style="display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 6px; color: #334155;">Default Semester</label>
+          <label style="display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 6px; color: #334155;">Default Academic Period</label>
           <select name="fallback_semester" class="form-control">
+            <option value="Term 1-3 (SY)" selected>Term 1&ndash;3 (Full School Year)</option>
             <option value="1st Semester">1st Semester</option>
             <option value="2nd Semester">2nd Semester</option>
           </select>
-          <small style="color: #64748b; font-size: 0.74rem;">Gagamitin kung walang Sem column sa CSV</small>
+          <small style="color: #64748b; font-size: 0.74rem;">Gagamitin kung walang Sem/Term column sa CSV</small>
         </div>
       </div>
 
@@ -569,7 +611,7 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
 <!-- Modal 2: Add / Edit Single Grade Record                                   -->
 <!-- ========================================================================= -->
 <div id="gradeModal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); z-index: 9999; align-items: center; justify-content: center; padding: 20px;">
-  <div style="background: white; border-radius: 16px; max-width: 620px; width: 100%; padding: 28px; box-shadow: 0 20px 40px rgba(0,0,0,0.25); max-height: 90vh; overflow-y: auto;">
+  <div style="background: white; border-radius: 16px; max-width: 650px; width: 100%; padding: 28px; box-shadow: 0 20px 40px rgba(0,0,0,0.25); max-height: 90vh; overflow-y: auto;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
       <h2 id="modalTitle" style="margin: 0; font-size: 1.25rem; color: #0f172a;">Encode Student Grade</h2>
       <button onclick="closeGradeModal()" style="background: none; border: none; font-size: 1.5rem; color: #64748b; cursor: pointer;">&times;</button>
@@ -598,17 +640,28 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
       <div style="display: grid; grid-template-columns: 1.2fr 1.8fr; gap: 14px; margin-bottom: 14px;">
         <div>
           <label style="display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 6px; color: #334155;">Student LRN (12 Digits) *</label>
-          <input type="text" name="lrn" id="form_lrn" required class="form-control" placeholder="136887180001" maxlength="12" pattern="\d{12}">
+          <input type="text" name="lrn" id="form_lrn" required class="form-control" placeholder="40723170020" maxlength="12">
         </div>
         <div>
           <label style="display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 6px; color: #334155;">Student Full Name *</label>
-          <input type="text" name="student_name" id="form_student_name" required class="form-control" placeholder="Dela Cruz, Juan M.">
+          <input type="text" name="student_name" id="form_student_name" required class="form-control" placeholder="MANAHAN, REI JOYCE FARRAH E.">
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+      <div style="display: grid; grid-template-columns: 0.7fr 0.8fr 1fr 1.3fr; gap: 10px; margin-bottom: 14px;">
         <div>
-          <label style="display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 6px; color: #334155;">Grade Level *</label>
+          <label style="display: block; font-weight: 700; font-size: 0.82rem; margin-bottom: 5px; color: #334155;">Age</label>
+          <input type="text" name="student_age" id="form_student_age" class="form-control" placeholder="16">
+        </div>
+        <div>
+          <label style="display: block; font-weight: 700; font-size: 0.82rem; margin-bottom: 5px; color: #334155;">Sex</label>
+          <select name="student_sex" id="form_student_sex" class="form-control">
+            <option value="FEMALE">FEMALE</option>
+            <option value="MALE">MALE</option>
+          </select>
+        </div>
+        <div>
+          <label style="display: block; font-weight: 700; font-size: 0.82rem; margin-bottom: 5px; color: #334155;">Grade Level *</label>
           <select name="grade_level" id="form_grade_level" class="form-control">
             <option value="Grade 11">Grade 11</option>
             <option value="Grade 12">Grade 12</option>
@@ -619,53 +672,69 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
           </select>
         </div>
         <div>
-          <label style="display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 6px; color: #334155;">Section / Strand</label>
-          <input type="text" name="section" id="form_section" class="form-control" placeholder="STEM - Einstein">
+          <label style="display: block; font-weight: 700; font-size: 0.82rem; margin-bottom: 5px; color: #334155;">Section</label>
+          <input type="text" name="section" id="form_section" class="form-control" placeholder="NOETHER">
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 14px;">
         <div>
-          <label style="display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 6px; color: #334155;">School Year *</label>
-          <input type="text" name="school_year" id="form_school_year" required value="2025-2026" class="form-control" placeholder="2025-2026">
+          <label style="display: block; font-weight: 700; font-size: 0.82rem; margin-bottom: 5px; color: #334155;">School Year *</label>
+          <input type="text" name="school_year" id="form_school_year" required value="2026-2027" class="form-control" placeholder="2026-2027">
         </div>
         <div>
-          <label style="display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 6px; color: #334155;">Semester *</label>
+          <label style="display: block; font-weight: 700; font-size: 0.82rem; margin-bottom: 5px; color: #334155;">Period</label>
           <select name="semester" id="form_semester" class="form-control">
+            <option value="Term 1-3 (SY)" selected>Term 1-3 (Full SY)</option>
             <option value="1st Semester">1st Semester</option>
             <option value="2nd Semester">2nd Semester</option>
           </select>
         </div>
+        <div>
+          <label style="display: block; font-weight: 700; font-size: 0.82rem; margin-bottom: 5px; color: #334155;">Adviser Name</label>
+          <input type="text" name="teacher_name" id="form_teacher_name" class="form-control" placeholder="ROLDAN DUMALAGAN">
+        </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 14px; margin-bottom: 14px;">
+      <div style="display: grid; grid-template-columns: 1.1fr 0.9fr 1.8fr; gap: 12px; margin-bottom: 14px;">
         <div>
-          <label style="display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 6px; color: #334155;">Subject Code</label>
+          <label style="display: block; font-weight: 700; font-size: 0.82rem; margin-bottom: 5px; color: #334155;">Subject Category *</label>
+          <select name="subject_category" id="form_subject_category" class="form-control">
+            <option value="Core Subjects">Core Subjects</option>
+            <option value="Elective Subjects">Elective Subjects</option>
+          </select>
+        </div>
+        <div>
+          <label style="display: block; font-weight: 700; font-size: 0.82rem; margin-bottom: 5px; color: #334155;">Subject Code</label>
           <input type="text" name="subject_code" id="form_subject_code" class="form-control" placeholder="GENMATH-11">
         </div>
         <div>
-          <label style="display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 6px; color: #334155;">Subject Title *</label>
+          <label style="display: block; font-weight: 700; font-size: 0.82rem; margin-bottom: 5px; color: #334155;">Learning Area / Subject Title *</label>
           <input type="text" name="subject_name" id="form_subject_name" required class="form-control" placeholder="General Mathematics">
         </div>
       </div>
 
-      <!-- Quarter Grades & Live Average -->
+      <!-- Term 1, 2, 3 Grades & Live Average -->
       <div style="background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 20px;">
-        <label style="display: block; font-weight: 700; font-size: 0.85rem; color: #1e293b; margin-bottom: 10px;">Quarter Grades (Numeric 60 - 100):</label>
+        <label style="display: block; font-weight: 700; font-size: 0.85rem; color: #1e293b; margin-bottom: 10px;">Term Ratings (Numeric 60 - 100):</label>
         
-        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; align-items: center;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1.2fr; gap: 10px; align-items: center;">
           <div>
-            <label style="display: block; font-size: 0.78rem; font-weight: 700; color: #64748b; margin-bottom: 4px;">Quarter 1</label>
-            <input type="number" step="1" min="50" max="100" name="q1" id="form_q1" class="form-control" placeholder="e.g. 88" oninput="computeLiveAverage()">
+            <label style="display: block; font-size: 0.78rem; font-weight: 700; color: #64748b; margin-bottom: 4px;">Term 1</label>
+            <input type="number" step="1" min="50" max="100" name="q1" id="form_q1" class="form-control" placeholder="e.g. 94" oninput="computeLiveAverage()">
           </div>
           <div>
-            <label style="display: block; font-size: 0.78rem; font-weight: 700; color: #64748b; margin-bottom: 4px;">Quarter 2</label>
-            <input type="number" step="1" min="50" max="100" name="q2" id="form_q2" class="form-control" placeholder="e.g. 90" oninput="computeLiveAverage()">
+            <label style="display: block; font-size: 0.78rem; font-weight: 700; color: #64748b; margin-bottom: 4px;">Term 2</label>
+            <input type="number" step="1" min="50" max="100" name="q2" id="form_q2" class="form-control" placeholder="e.g. 92" oninput="computeLiveAverage()">
           </div>
-          <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 8px 12px; text-align: center;">
-            <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Final Rating</div>
-            <div id="liveFinalRating" style="font-size: 1.3rem; font-weight: 800; color: #16a34a; margin-top: 2px;">--</div>
-            <div id="liveRemarks" style="font-size: 0.72rem; font-weight: 800; color: #64748b;">Pending</div>
+          <div>
+            <label style="display: block; font-size: 0.78rem; font-weight: 700; color: #64748b; margin-bottom: 4px;">Term 3</label>
+            <input type="number" step="1" min="50" max="100" name="q3" id="form_q3" class="form-control" placeholder="e.g. 95" oninput="computeLiveAverage()">
+          </div>
+          <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; text-align: center;">
+            <div style="font-size: 0.7rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Final Grade</div>
+            <div id="liveFinalRating" style="font-size: 1.25rem; font-weight: 800; color: #16a34a; margin-top: 2px;">--</div>
+            <div id="liveRemarks" style="font-size: 0.7rem; font-weight: 800; color: #64748b;">In Progress</div>
           </div>
         </div>
       </div>
@@ -679,85 +748,102 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
 </div>
 
 <!-- ========================================================================= -->
-<!-- Modal 3: Official DepEd SF9 / Student Report Card Modal                   -->
+<!-- Modal 3: TagSci Official Learner's Performance Report Modal               -->
 <!-- ========================================================================= -->
 <div id="sf9Modal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.75); z-index: 9999; align-items: center; justify-content: center; padding: 20px;">
-  <div style="background: white; border-radius: 16px; max-width: 800px; width: 100%; padding: 32px; box-shadow: 0 20px 45px rgba(0,0,0,0.3); max-height: 92vh; overflow-y: auto;">
+  <div style="background: white; border-radius: 16px; max-width: 820px; width: 100%; padding: 32px; box-shadow: 0 20px 45px rgba(0,0,0,0.3); max-height: 92vh; overflow-y: auto;">
     
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 12px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 12px;">
       <div style="display: flex; align-items: center; gap: 10px;">
         <span style="font-size: 1.6rem;">📜</span>
         <div>
-          <h2 style="margin: 0; font-size: 1.15rem; color: #0f172a;">Official School Form 9 (SF9) / Learner Progress Report</h2>
-          <div style="font-size: 0.78rem; color: #64748b;">Department of Education &bull; i-AdminConnect Academic Verification</div>
+          <h2 style="margin: 0; font-size: 1.15rem; color: #0f172a;">Taguig Science High School &mdash; Learner's Performance Report</h2>
+          <div style="font-size: 0.78rem; color: #64748b;">Term 1, 2 &amp; 3 Official Progress Report</div>
         </div>
       </div>
-      <div style="display: flex; gap: 8px;">
-        <button onclick="printSF9()" class="btn-primary-cta" style="background: #0284c7; padding: 6px 14px; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px;">
-          🖨️ Print Report Card
-        </button>
+      <div style="display: flex; gap: 8px; align-items: center;">
+        <?php if (in_array($user_role, ['admin', 'registrar'])): ?>
+          <button onclick="printSF9()" class="btn-primary-cta" style="background: #0284c7; padding: 6px 14px; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px;">
+            🖨️ Print Report
+          </button>
+        <?php else: ?>
+          <span style="background: #fee2e2; color: #991b1b; padding: 4px 10px; border-radius: 12px; font-size: 0.74rem; font-weight: 800;">🔒 View-Only</span>
+        <?php endif; ?>
         <button onclick="closeSF9Modal()" style="background: none; border: none; font-size: 1.6rem; color: #64748b; cursor: pointer;">&times;</button>
       </div>
     </div>
 
-    <!-- Printable Card Content Container -->
-    <div id="sf9PrintArea">
-      <!-- School Letterhead -->
-      <div style="text-align: center; margin-bottom: 20px; border-bottom: 2px solid #0f172a; padding-bottom: 14px;">
-        <div style="font-size: 0.82rem; text-transform: uppercase; letter-spacing: 1px; color: #475569;">Republic of the Philippines &bull; Department of Education</div>
-        <div style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin: 4px 0;">TAGUIG SCIENCE HIGH SCHOOL</div>
-        <div style="font-size: 0.85rem; font-weight: 700; color: #0284c7;">SENIOR HIGH SCHOOL PROGRESS REPORT CARD (SF9)</div>
+    <!-- TagSci Performance Report Card Area -->
+    <div id="sf9PrintArea" style="font-family: Arial, Helvetica, sans-serif; color: #0f172a;">
+      <!-- Official Dual-Logo Header matching Photo 7 -->
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px;">
+        <img src="assets/templates/deped_seal.jpg" alt="DepEd Seal" style="width: 72px; height: 72px; object-fit: contain;">
+        <div style="text-align: center; line-height: 1.25;">
+          <div style="font-size: 0.86rem;">Republic of the Philippines</div>
+          <div style="font-size: 0.88rem;">Department of Education</div>
+          <div style="font-size: 0.84rem;">Schools Division Office of Taguig and Pateros</div>
+          <div style="font-size: 0.84rem;">Taguig City</div>
+          <div style="font-size: 1.05rem; font-weight: 900; margin-top: 2px;">TAGUIG SCIENCE HIGH SCHOOL</div>
+          <div style="font-size: 0.98rem; font-weight: 900;">LEARNER'S PERFORMANCE REPORT</div>
+          <div style="font-size: 0.86rem; font-weight: 600;">School Year <span id="sf9SY">2026-2027</span></div>
+        </div>
+        <img src="assets/templates/tagsci_seal.png" alt="TagSci Seal" style="width: 72px; height: 72px; object-fit: contain;">
       </div>
 
-      <!-- Learner Information Grid -->
-      <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; margin-bottom: 20px; font-size: 0.88rem;">
-        <div>
-          <div><strong>Student Name:</strong> <span id="sf9StudentName">--</span></div>
-          <div style="margin-top: 4px;"><strong>Learner Reference Number (LRN):</strong> <span id="sf9LRN" style="font-family: monospace; font-weight: 700;">--</span></div>
-        </div>
-        <div>
-          <div><strong>School Year:</strong> <span id="sf9SY">--</span></div>
-          <div style="margin-top: 4px;"><strong>Semester:</strong> <span id="sf9Sem">--</span></div>
-        </div>
+      <!-- Learner Meta Grid matching Photo 7 -->
+      <div style="display: grid; grid-template-columns: 1.6fr 0.7fr 1fr; gap: 8px 16px; margin-bottom: 14px; font-size: 0.88rem;">
+        <div><strong>Name:</strong> <span id="sf9StudentName" style="border-bottom: 1px solid #0f172a; padding: 0 6px;">--</span></div>
+        <div><strong>Age:</strong> <span id="sf9Age" style="border-bottom: 1px solid #0f172a; padding: 0 12px;">--</span></div>
+        <div><strong>Sex:</strong> <span id="sf9Sex" style="border-bottom: 1px solid #0f172a; padding: 0 12px;">--</span></div>
+        <div><strong>LRN:</strong> <span id="sf9LRN" style="border-bottom: 1px solid #0f172a; padding: 0 6px; font-family: monospace; font-weight: 700;">--</span></div>
+        <div><strong>Grade:</strong> <span id="sf9Grade" style="border-bottom: 1px solid #0f172a; padding: 0 10px;">--</span></div>
+        <div><strong>Section:</strong> <span id="sf9Section" style="border-bottom: 1px solid #0f172a; padding: 0 8px;">--</span></div>
       </div>
 
-      <!-- Subjects & Grades Table -->
-      <div style="margin-bottom: 20px;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 0.88rem;">
+      <div style="text-align: center; font-weight: 900; font-size: 0.92rem; margin: 14px 0 8px 0; text-transform: uppercase;">
+        LEARNING PROGRESS AND ACHIEVEMENT
+      </div>
+
+      <!-- Subjects & Grades Table with TERM 1, 2, 3 -->
+      <div style="margin-bottom: 24px;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.86rem; border: 1.5px solid #0f172a;">
           <thead>
-            <tr style="background: #0f172a; color: white;">
-              <th style="padding: 10px; text-align: left; border: 1px solid #0f172a;">Learning Areas / Subject Title</th>
-              <th style="padding: 10px; text-align: center; border: 1px solid #0f172a; width: 65px;">Q1</th>
-              <th style="padding: 10px; text-align: center; border: 1px solid #0f172a; width: 65px;">Q2</th>
-              <th style="padding: 10px; text-align: center; border: 1px solid #0f172a; width: 90px;">Final Rating</th>
-              <th style="padding: 10px; text-align: center; border: 1px solid #0f172a; width: 95px;">Remarks</th>
+            <tr style="background: #f8fafc;">
+              <th rowspan="2" style="padding: 8px 12px; text-align: center; border: 1px solid #0f172a; font-weight: 800;">Learning Areas</th>
+              <th colspan="3" style="padding: 6px; text-align: center; border: 1px solid #0f172a; font-weight: 800;">TERM</th>
+              <th rowspan="2" style="padding: 8px 10px; text-align: center; border: 1px solid #0f172a; width: 85px; font-weight: 800;">Final<br>Grade</th>
+              <th rowspan="2" style="padding: 8px 10px; text-align: center; border: 1px solid #0f172a; width: 105px; font-weight: 800;">Remarks</th>
+            </tr>
+            <tr style="background: #f8fafc;">
+              <th style="padding: 5px; text-align: center; border: 1px solid #0f172a; width: 52px; font-weight: 800;">1</th>
+              <th style="padding: 5px; text-align: center; border: 1px solid #0f172a; width: 52px; font-weight: 800;">2</th>
+              <th style="padding: 5px; text-align: center; border: 1px solid #0f172a; width: 52px; font-weight: 800;">3</th>
             </tr>
           </thead>
           <tbody id="sf9TableBody">
             <!-- Dynamically populated via JavaScript -->
           </tbody>
           <tfoot>
-            <tr style="background: #f1f5f9; font-weight: 800;">
-              <td style="padding: 12px 10px; border: 1px solid #cbd5e1; text-align: right;">GENERAL WEIGHTED AVERAGE (GWA):</td>
-              <td colspan="2" style="border: 1px solid #cbd5e1;"></td>
-              <td id="sf9GWA" style="padding: 12px 10px; border: 1px solid #cbd5e1; text-align: center; font-size: 1.05rem; color: #166534;">--</td>
-              <td id="sf9FinalRemarks" style="padding: 12px 10px; border: 1px solid #cbd5e1; text-align: center; font-weight: 800;">--</td>
+            <tr style="font-weight: 800;">
+              <td colspan="4" style="padding: 8px 12px; border: 1px solid #0f172a; text-align: center; font-size: 0.9rem;">
+                General Average
+              </td>
+              <td id="sf9GWA" style="padding: 8px 10px; border: 1px solid #0f172a; text-align: center; font-size: 0.95rem;">--</td>
+              <td id="sf9FinalRemarks" style="padding: 8px 10px; border: 1px solid #0f172a; text-align: center;">--</td>
             </tr>
           </tfoot>
         </table>
       </div>
 
-      <!-- Signatures Footer -->
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 40px; text-align: center;">
+      <!-- Official Signatures Footer matching Photo 7 -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 36px; margin-top: 24px;">
         <div>
-          <div style="border-bottom: 1.5px solid #0f172a; width: 75%; margin: 0 auto 6px auto;"></div>
-          <div style="font-weight: 700; font-size: 0.85rem; color: #0f172a;">Class Adviser</div>
-          <div style="font-size: 0.75rem; color: #64748b;">Signature over Printed Name</div>
+          <div style="font-size: 0.86rem; margin-bottom: 18px;">Adviser:</div>
+          <div id="sf9Adviser" style="font-weight: 800; font-size: 0.9rem; text-transform: uppercase;">ROLDAN DUMALAGAN</div>
         </div>
-        <div>
-          <div style="border-bottom: 1.5px solid #0f172a; width: 75%; margin: 0 auto 6px auto;"></div>
-          <div style="font-weight: 700; font-size: 0.85rem; color: #0f172a;">School Principal / Registrar</div>
-          <div style="font-size: 0.75rem; color: #64748b;">Official School Authorization</div>
+        <div style="text-align: center;">
+          <div style="font-size: 0.86rem; margin-bottom: 18px;">School Principal</div>
+          <div style="font-weight: 800; font-size: 0.9rem; text-transform: uppercase;">DONALD S. BRUNO</div>
         </div>
       </div>
     </div>
@@ -799,19 +885,16 @@ function autoFillStudent(selectElem) {
   document.getElementById('form_section').value = opt.getAttribute('data-sec') || '';
 }
 
-// Live calculation of Final Grade and Remarks
+// Live calculation of Final Grade (only completes when all 3 Terms are entered)
 function computeLiveAverage() {
-  const q1 = parseFloat(document.getElementById('form_q1').value);
-  const q2 = parseFloat(document.getElementById('form_q2').value);
+  const t1 = parseFloat(document.getElementById('form_q1').value);
+  const t2 = parseFloat(document.getElementById('form_q2').value);
+  const t3 = parseFloat(document.getElementById('form_q3').value);
   const ratingElem = document.getElementById('liveFinalRating');
   const remarksElem = document.getElementById('liveRemarks');
 
-  const valid = [];
-  if (!isNaN(q1)) valid.push(q1);
-  if (!isNaN(q2)) valid.push(q2);
-
-  if (valid.length > 0) {
-    const avg = Math.round(valid.reduce((a, b) => a + b, 0) / valid.length);
+  if (!isNaN(t1) && !isNaN(t2) && !isNaN(t3)) {
+    const avg = Math.round((t1 + t2 + t3) / 3);
     ratingElem.innerText = avg;
     if (avg >= 75) {
       ratingElem.style.color = '#16a34a';
@@ -825,7 +908,7 @@ function computeLiveAverage() {
   } else {
     ratingElem.innerText = '--';
     ratingElem.style.color = '#64748b';
-    remarksElem.innerText = 'Pending';
+    remarksElem.innerText = (!isNaN(t1) || !isNaN(t2)) ? 'Term In Progress' : 'Pending';
     remarksElem.style.color = '#64748b';
   }
 }
@@ -854,14 +937,19 @@ function editGrade(row) {
   document.getElementById('form_edit_id').value = row.id;
   document.getElementById('form_lrn').value = row.lrn;
   document.getElementById('form_student_name').value = row.student_name;
+  document.getElementById('form_student_age').value = row.student_age || '';
+  document.getElementById('form_student_sex').value = row.student_sex || 'FEMALE';
   document.getElementById('form_grade_level').value = row.grade_level;
   document.getElementById('form_section').value = row.section || '';
   document.getElementById('form_school_year').value = row.school_year;
-  document.getElementById('form_semester').value = row.semester;
+  document.getElementById('form_semester').value = row.semester || 'Term 1-3 (SY)';
+  document.getElementById('form_teacher_name').value = row.teacher_name || '';
+  document.getElementById('form_subject_category').value = row.subject_category || 'Core Subjects';
   document.getElementById('form_subject_code').value = row.subject_code || '';
   document.getElementById('form_subject_name').value = row.subject_name;
   document.getElementById('form_q1').value = row.q1 !== null ? row.q1 : '';
   document.getElementById('form_q2').value = row.q2 !== null ? row.q2 : '';
+  document.getElementById('form_q3').value = row.q3 !== null ? row.q3 : '';
   document.getElementById('quickStudentPickerRow').style.display = 'none';
   document.getElementById('btnSubmitGrade').innerText = 'Update Grade Record';
   computeLiveAverage();
@@ -882,16 +970,21 @@ function closeDeleteModal() {
   document.getElementById('deleteModal').style.display = 'none';
 }
 
-// SF9 Student Report Card Viewer
+// Learner's Performance Report Viewer (Grouped Core Subjects + Elective Subjects, Term 1-2-3)
 const allGrades = <?= json_encode($grades_list) ?>;
 
 function viewStudentCard(lrn, studentName, sy, sem) {
-  const studentGrades = allGrades.filter(g => g.lrn === lrn && g.school_year === sy && g.semester === sem);
-  
+  const studentGrades = allGrades.filter(g => g.lrn === lrn && g.school_year === sy);
+  const firstRec = studentGrades[0] || {};
+
   document.getElementById('sf9StudentName').innerText = studentName;
   document.getElementById('sf9LRN').innerText = lrn;
   document.getElementById('sf9SY').innerText = sy;
-  document.getElementById('sf9Sem').innerText = sem;
+  document.getElementById('sf9Age').innerText = firstRec.student_age || '—';
+  document.getElementById('sf9Sex').innerText = firstRec.student_sex || '—';
+  document.getElementById('sf9Grade').innerText = (firstRec.grade_level || '').replace('Grade ', '') || '11';
+  document.getElementById('sf9Section').innerText = firstRec.section || '—';
+  document.getElementById('sf9Adviser').innerText = firstRec.teacher_name || 'FACULTY ADVISER';
 
   const tbody = document.getElementById('sf9TableBody');
   tbody.innerHTML = '';
@@ -900,52 +993,59 @@ function viewStudentCard(lrn, studentName, sy, sem) {
   let subjectCount = 0;
 
   if (studentGrades.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px; color: #94a3b8;">No records found for this semester.</td></tr>';
-    document.getElementById('sf9GWA').innerText = '--';
-    document.getElementById('sf9FinalRemarks').innerText = '--';
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 20px; color: #94a3b8;">No records found for this school year.</td></tr>';
+    document.getElementById('sf9GWA').innerText = '';
+    document.getElementById('sf9FinalRemarks').innerText = '';
   } else {
-    studentGrades.forEach(row => {
-      const q1Str = row.q1 !== null ? Math.round(row.q1) : '&ndash;';
-      const q2Str = row.q2 !== null ? Math.round(row.q2) : '&ndash;';
-      const finalStr = row.final_grade !== null ? Math.round(row.final_grade) : '&ndash;';
-      const isPass = (row.remarks || '').toLowerCase() === 'passed';
+    const coreList = studentGrades.filter(r => (r.subject_category || 'Core Subjects').toLowerCase().indexOf('elective') === -1);
+    const elecList = studentGrades.filter(r => (r.subject_category || '').toLowerCase().indexOf('elective') !== -1);
 
-      if (row.final_grade !== null) {
-        totalPoints += parseFloat(row.final_grade);
-        subjectCount++;
-      }
+    const renderGroup = (title, rows) => {
+      if (rows.length === 0) return;
+      const hdrTr = document.createElement('tr');
+      hdrTr.innerHTML = `<td style="padding: 6px 12px; border: 1px solid #0f172a; font-weight: 800; text-align: center; background: #f8fafc;">${title}:</td>
+        <td style="border: 1px solid #0f172a; background: #f8fafc;"></td>
+        <td style="border: 1px solid #0f172a; background: #f8fafc;"></td>
+        <td style="border: 1px solid #0f172a; background: #f8fafc;"></td>
+        <td style="border: 1px solid #0f172a; background: #f8fafc;"></td>
+        <td style="border: 1px solid #0f172a; background: #f8fafc;"></td>`;
+      tbody.appendChild(hdrTr);
 
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td style="padding: 8px 10px; border: 1px solid #cbd5e1;">
-          <strong>${row.subject_name}</strong>
-          ${row.subject_code ? `<span style="font-size: 0.75rem; color: #64748b; margin-left: 4px;">(${row.subject_code})</span>` : ''}
-        </td>
-        <td style="padding: 8px 10px; border: 1px solid #cbd5e1; text-align: center;">${q1Str}</td>
-        <td style="padding: 8px 10px; border: 1px solid #cbd5e1; text-align: center;">${q2Str}</td>
-        <td style="padding: 8px 10px; border: 1px solid #cbd5e1; text-align: center; font-weight: 700; color: ${isPass ? '#166534' : '#b91c1c'}">${finalStr}</td>
-        <td style="padding: 8px 10px; border: 1px solid #cbd5e1; text-align: center; font-weight: 700; color: ${isPass ? '#166534' : '#b91c1c'}">${row.remarks}</td>
-      `;
-      tbody.appendChild(tr);
-    });
+      rows.forEach(row => {
+        const t1 = row.q1 !== null ? Math.round(row.q1) : '';
+        const t2 = row.q2 !== null ? Math.round(row.q2) : '';
+        const t3 = row.q3 !== null ? Math.round(row.q3) : '';
+        const fin = row.final_grade !== null ? Math.round(row.final_grade) : '';
+        const rem = (row.final_grade !== null && row.remarks) ? row.remarks : '';
 
-    if (subjectCount > 0) {
-      const gwa = (totalPoints / subjectCount).toFixed(2);
+        if (row.final_grade !== null) {
+          totalPoints += parseFloat(row.final_grade);
+          subjectCount++;
+        }
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td style="padding: 6px 12px; border: 1px solid #0f172a;">${row.subject_name}</td>
+          <td style="padding: 6px; border: 1px solid #0f172a; text-align: center;">${t1}</td>
+          <td style="padding: 6px; border: 1px solid #0f172a; text-align: center;">${t2}</td>
+          <td style="padding: 6px; border: 1px solid #0f172a; text-align: center;">${t3}</td>
+          <td style="padding: 6px; border: 1px solid #0f172a; text-align: center; font-weight: 700;">${fin}</td>
+          <td style="padding: 6px; border: 1px solid #0f172a; text-align: center;">${rem}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    };
+
+    renderGroup('Core Subjects', coreList);
+    renderGroup('Elective Subjects', elecList);
+
+    if (subjectCount > 0 && subjectCount === studentGrades.length) {
+      const gwa = Math.round(totalPoints / subjectCount);
       document.getElementById('sf9GWA').innerText = gwa;
-      if (parseFloat(gwa) >= 75) {
-        let standing = 'PASSED';
-        if (parseFloat(gwa) >= 98) standing = 'PASSED (With Highest Honors)';
-        else if (parseFloat(gwa) >= 95) standing = 'PASSED (With High Honors)';
-        else if (parseFloat(gwa) >= 90) standing = 'PASSED (With Honors)';
-        document.getElementById('sf9FinalRemarks').innerText = standing;
-        document.getElementById('sf9FinalRemarks').style.color = '#166534';
-      } else {
-        document.getElementById('sf9FinalRemarks').innerText = 'FAILED';
-        document.getElementById('sf9FinalRemarks').style.color = '#b91c1c';
-      }
+      document.getElementById('sf9FinalRemarks').innerText = (gwa >= 75) ? 'Passed' : 'Failed';
     } else {
-      document.getElementById('sf9GWA').innerText = '--';
-      document.getElementById('sf9FinalRemarks').innerText = 'Pending';
+      document.getElementById('sf9GWA').innerText = '';
+      document.getElementById('sf9FinalRemarks').innerText = '';
     }
   }
 
@@ -959,7 +1059,7 @@ function closeSF9Modal() {
 function printSF9() {
   const printContents = document.getElementById('sf9PrintArea').innerHTML;
   const originalContents = document.body.innerHTML;
-  document.body.innerHTML = '<div style="padding: 30px; font-family: sans-serif;">' + printContents + '</div>';
+  document.body.innerHTML = '<div style="padding: 30px; font-family: Arial, sans-serif;">' + printContents + '</div>';
   window.print();
   document.body.innerHTML = originalContents;
   window.location.reload();

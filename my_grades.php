@@ -1,9 +1,9 @@
 <?php
-$page_title_custom = '<div class="breadcrumb-nav">Dashboard &gt; Academic Progress</div><h1>My Grades &amp; SF9 Report Card</h1><p>View your official quarterly ratings, general weighted average (GWA), and official progress report card.</p>';
+$page_title_custom = '<div class="breadcrumb-nav">Dashboard &gt; Academic Progress</div><h1>My Grades &amp; Learner\'s Performance Report</h1><p>View your official Term 1, 2, and 3 ratings in the Taguig Science High School format.</p>';
 require_once __DIR__ . '/includes/header.php';
 
-// Access Control: Accessible to students (and administrative roles)
 $student_user_id = $_SESSION['user_id'] ?? 0;
+$is_staff_printer = in_array($user_role, ['admin', 'registrar']);
 
 // Fetch current user details
 $user_stmt = $pdo->prepare("SELECT * FROM users WHERE id = ?");
@@ -22,103 +22,148 @@ $student_grade_level = trim($current_student['year_level'] ?? 'Grade 11');
 $student_section = trim($current_student['section'] ?? '');
 $student_strand = trim($current_student['course'] ?? 'Science, Technology, Engineering, and Mathematics (STEM)');
 
-// Find all distinct school years and semesters for this student
-$sy_stmt = $pdo->prepare("SELECT DISTINCT school_year, semester 
+// Find distinct school years for this student
+$sy_stmt = $pdo->prepare("SELECT DISTINCT school_year 
     FROM student_grades 
     WHERE lrn = ? OR student_name = ? OR student_name LIKE ?
-    ORDER BY school_year DESC, semester ASC");
+    ORDER BY school_year DESC");
 $sy_stmt->execute([$student_lrn, $student_name, "%{$student_name}%"]);
-$sy_options = $sy_stmt->fetchAll();
+$sy_options = $sy_stmt->fetchAll(PDO::FETCH_COLUMN);
 
-// Default or selected filters
-$sel_sy = $_GET['sy'] ?? ($sy_options[0]['school_year'] ?? '2025-2026');
-$sel_sem = $_GET['sem'] ?? ($sy_options[0]['semester'] ?? '1st Semester');
+$sel_sy = $_GET['sy'] ?? ($sy_options[0] ?? '2026-2027');
 
-// Fetch student's grades for the selected SY & Semester
+// Fetch all grades for this student in the selected School Year
 $grades_stmt = $pdo->prepare("SELECT * FROM student_grades 
     WHERE (lrn = ? OR student_name = ? OR student_name LIKE ?) 
-      AND school_year = ? 
-      AND semester = ?
-    ORDER BY subject_name ASC");
-$grades_stmt->execute([$student_lrn, $student_name, "%{$student_name}%", $sel_sy, $sel_sem]);
+      AND school_year = ?
+    ORDER BY subject_category ASC, id ASC");
+$grades_stmt->execute([$student_lrn, $student_name, "%{$student_name}%", $sel_sy]);
 $my_grades = $grades_stmt->fetchAll();
 
-// Calculate GWA & Academic Standing
+// Group by Core Subjects vs Elective Subjects
+$core_grades = [];
+$elective_grades = [];
+$student_age = '—';
+$student_sex = '—';
+$adviser_name = 'ROLDAN DUMALAGAN';
+
 $total_points = 0;
 $graded_subjects_count = 0;
 $passed_subjects = 0;
 $failed_subjects = 0;
+$term1_sum = 0;
+$term1_cnt = 0;
 
 foreach ($my_grades as $g) {
+    if (!empty($g['student_age'])) $student_age = $g['student_age'];
+    if (!empty($g['student_sex'])) $student_sex = $g['student_sex'];
+    if (!empty($g['teacher_name']) && $g['teacher_name'] !== 'Faculty Staff') $adviser_name = $g['teacher_name'];
+    if (!empty($g['grade_level'])) $student_grade_level = $g['grade_level'];
+    if (!empty($g['section'])) $student_section = $g['section'];
+
+    if (stripos($g['subject_category'] ?? 'Core Subjects', 'Elective') !== false) {
+        $elective_grades[] = $g;
+    } else {
+        $core_grades[] = $g;
+    }
+
+    if ($g['q1'] !== null) {
+        $term1_sum += (float)$g['q1'];
+        $term1_cnt++;
+    }
+
     if ($g['final_grade'] !== null) {
         $total_points += (float)$g['final_grade'];
         $graded_subjects_count++;
-        if ($g['final_grade'] >= 75) {
-            $passed_subjects++;
-        } else {
-            $failed_subjects++;
-        }
+        if ($g['final_grade'] >= 75) $passed_subjects++;
+        else $failed_subjects++;
     }
 }
 
-$gwa = ($graded_subjects_count > 0) ? round($total_points / $graded_subjects_count, 2) : null;
+$all_complete = (count($my_grades) > 0 && $graded_subjects_count === count($my_grades));
+$gwa = ($all_complete && $graded_subjects_count > 0) ? round($total_points / $graded_subjects_count, 2) : null;
+$term1_avg = ($term1_cnt > 0) ? round($term1_sum / $term1_cnt, 2) : null;
 
-// Determine Honor status
 $honors_text = '';
 $honors_badge_color = '#16a34a';
-if ($gwa !== null) {
-    if ($gwa >= 98 && $failed_subjects === 0) {
+$standing_val = $gwa ?? $term1_avg;
+if ($standing_val !== null) {
+    if ($standing_val >= 98 && $failed_subjects === 0) {
         $honors_text = 'With Highest Honors 🏆';
         $honors_badge_color = '#b45309';
-    } elseif ($gwa >= 95 && $failed_subjects === 0) {
+    } elseif ($standing_val >= 95 && $failed_subjects === 0) {
         $honors_text = 'With High Honors 🥇';
         $honors_badge_color = '#b45309';
-    } elseif ($gwa >= 90 && $failed_subjects === 0) {
+    } elseif ($standing_val >= 90 && $failed_subjects === 0) {
         $honors_text = 'With Honors 🎖️';
         $honors_badge_color = '#0284c7';
-    } elseif ($gwa >= 75 && $failed_subjects === 0) {
-        $honors_text = 'Promoted / Passed';
+    } elseif ($standing_val >= 75 && $failed_subjects === 0) {
+        $honors_text = 'Good Standing';
         $honors_badge_color = '#16a34a';
     } else {
         $honors_text = 'Needs Academic Intervention';
         $honors_badge_color = '#dc2626';
     }
 }
+
+$clean_grade_num = trim(str_ireplace('Grade', '', $student_grade_level));
 ?>
 
-<div class="content-card">
+<?php if (!$is_staff_printer): ?>
+  <div id="privacy-shield-banner" style="display: none; position: fixed; inset: 0; z-index: 999999; background: rgba(15, 23, 42, 0.94); color: #ffffff; align-items: center; justify-content: center; text-align: center; padding: 24px;">
+    <div>
+      <div style="font-size: 3rem; margin-bottom: 12px;">🔒</div>
+      <h2 style="margin: 0 0 8px 0;">View Protected (Anti-Screenshot &amp; Anti-Print Mode)</h2>
+      <p style="max-width: 480px; margin: 0 auto; color: #cbd5e1; line-height: 1.5;">
+        Naka-blur ang Learner's Performance Report habang wala sa aktibong window upang maprotektahan laban sa screen capture.
+      </p>
+    </div>
+  </div>
+  <div class="print-blocked-msg" style="display: none;">
+    ⛔ PRINTING DISABLED BY SCHOOL POLICY<br><br>
+    Official report cards cannot be printed online by students.<br>
+    Please request an official dry-sealed hard copy at Taguig Science High School Office of the Registrar.
+  </div>
+<?php endif; ?>
+
+<div class="content-card <?= !$is_staff_printer ? 'no-select-zone' : '' ?>">
+
+  <!-- Delimitation Notice for Students & Teachers -->
+  <?php if (!$is_staff_printer): ?>
+    <div style="background: #fef2f2; border: 1.5px solid #fca5a5; color: #991b1b; padding: 12px 16px; border-radius: 10px; margin-bottom: 18px; font-size: 0.85rem; line-height: 1.45; display: flex; align-items: flex-start; gap: 10px;">
+      <span style="font-size: 1.3rem;">🔒</span>
+      <div>
+        <strong>View-Only Mode (School Head Delimitation Policy):</strong> Puro pagtingin lamang ito para masuri ang inyong mga grado. <strong>Ipinagbabawal ang pag-print o pag-screenshot.</strong> Kung kailangan ng opisyal na printed copy, mag-request o magsadya sa Office of the Registrar.
+      </div>
+    </div>
+  <?php endif; ?>
 
   <!-- Period Selector & Print Header -->
   <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 24px;">
     
     <form method="GET" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-      <div style="font-weight: 700; font-size: 0.88rem; color: #334155;">Academic Period:</div>
-      
+      <div style="font-weight: 700; font-size: 0.88rem; color: #334155;">School Year:</div>
       <select name="sy" class="form-control" style="width: auto;" onchange="this.form.submit()">
         <?php if (empty($sy_options)): ?>
-          <option value="2025-2026">2025-2026</option>
-        <?php else: 
-          $rendered_sy = [];
-          foreach ($sy_options as $opt): 
-            if (in_array($opt['school_year'], $rendered_sy)) continue;
-            $rendered_sy[] = $opt['school_year'];
-        ?>
-          <option value="<?= htmlspecialchars($opt['school_year']) ?>" <?= $sel_sy === $opt['school_year'] ? 'selected' : '' ?>>
-            S.Y. <?= htmlspecialchars($opt['school_year']) ?>
+          <option value="2026-2027">S.Y. 2026-2027</option>
+        <?php else: foreach ($sy_options as $sy_opt): ?>
+          <option value="<?= htmlspecialchars($sy_opt) ?>" <?= $sel_sy === $sy_opt ? 'selected' : '' ?>>
+            S.Y. <?= htmlspecialchars($sy_opt) ?>
           </option>
         <?php endforeach; endif; ?>
-      </select>
-
-      <select name="sem" class="form-control" style="width: auto;" onchange="this.form.submit()">
-        <option value="1st Semester" <?= $sel_sem === '1st Semester' ? 'selected' : '' ?>>1st Semester</option>
-        <option value="2nd Semester" <?= $sel_sem === '2nd Semester' ? 'selected' : '' ?>>2nd Semester</option>
       </select>
     </form>
 
     <div>
-      <button type="button" onclick="printReportCard()" class="btn-primary-cta" style="background: #0284c7; padding: 10px 20px; font-size: 0.88rem; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);">
-        <span>🖨️ Print / Save SF9 Report Card</span>
-      </button>
+      <?php if ($is_staff_printer): ?>
+        <button type="button" onclick="printReportCard()" class="btn-primary-cta" style="background: #0284c7; padding: 10px 20px; font-size: 0.88rem; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);">
+          <span>🖨️ Print Official Performance Report</span>
+        </button>
+      <?php else: ?>
+        <span style="background: #fee2e2; color: #991b1b; padding: 6px 14px; border-radius: 20px; font-size: 0.78rem; font-weight: 800; border: 1px solid #fca5a5;">
+          🔒 View-Only (No Print / No Screenshot)
+        </span>
+      <?php endif; ?>
     </div>
 
   </div>
@@ -126,168 +171,179 @@ if ($gwa !== null) {
   <!-- Academic Summary KPI Cards -->
   <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 28px;">
     
-    <!-- GWA Card -->
     <div style="background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border: 1.5px solid #86efac; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
-      <div style="font-size: 0.78rem; font-weight: 800; color: #166534; text-transform: uppercase; letter-spacing: 0.5px;">General Weighted Average (GWA)</div>
+      <div style="font-size: 0.78rem; font-weight: 800; color: #166534; text-transform: uppercase; letter-spacing: 0.5px;">
+        <?= ($gwa !== null) ? 'General Average' : 'Term 1 Running Avg' ?>
+      </div>
       <div style="font-size: 2.3rem; font-weight: 900; color: #14532d; margin-top: 6px;">
-        <?= ($gwa !== null) ? number_format($gwa, 2) : '--' ?>
+        <?= ($gwa !== null) ? number_format($gwa, 2) : (($term1_avg !== null) ? number_format($term1_avg, 2) : '--') ?>
       </div>
       <div style="font-size: 0.78rem; font-weight: 700; color: #166534; margin-top: 4px;">
-        <?= $honors_text ?: 'Awaiting complete grade encoding' ?>
+        <?= $honors_text ?: 'Awaiting complete term grades' ?>
       </div>
     </div>
 
-    <!-- Academic Standing -->
     <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
       <div style="font-size: 0.78rem; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Academic Standing</div>
       <div style="margin-top: 8px;">
-        <span style="background: <?= ($gwa && $gwa >= 75) ? '#ecfdf5' : '#f8fafc' ?>; color: <?= $honors_badge_color ?>; border: 1.5px solid <?= ($gwa && $gwa >= 75) ? '#a7f3d0' : '#cbd5e1' ?>; padding: 6px 14px; border-radius: 20px; font-size: 0.88rem; font-weight: 800; display: inline-block;">
+        <span style="background: <?= ($standing_val && $standing_val >= 75) ? '#ecfdf5' : '#f8fafc' ?>; color: <?= $honors_badge_color ?>; border: 1.5px solid <?= ($standing_val && $standing_val >= 75) ? '#a7f3d0' : '#cbd5e1' ?>; padding: 6px 14px; border-radius: 20px; font-size: 0.88rem; font-weight: 800; display: inline-block;">
           <?= $honors_text ?: 'Pending Assessment' ?>
         </span>
       </div>
-      <div style="font-size: 0.76rem; color: #64748b; margin-top: 10px;">Based on DepEd K-12 Grading System</div>
+      <div style="font-size: 0.76rem; color: #64748b; margin-top: 10px;">Taguig Science High School Term 1&ndash;3</div>
     </div>
 
-    <!-- Enrolled Subjects -->
     <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
-      <div style="font-size: 0.78rem; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Enrolled Subjects</div>
+      <div style="font-size: 0.78rem; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Learning Areas</div>
       <div style="font-size: 2rem; font-weight: 800; color: #0f172a; margin-top: 6px;">
         <?= count($my_grades) ?>
       </div>
       <div style="font-size: 0.76rem; color: #64748b; margin-top: 4px;">
-        <?= $passed_subjects ?> passed &bull; <?= $failed_subjects ?> failed
+        <?= count($core_grades) ?> Core &bull; <?= count($elective_grades) ?> Elective
       </div>
     </div>
 
-    <!-- Student Information -->
     <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
       <div style="font-size: 0.78rem; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Learner Profile</div>
       <div style="font-weight: 700; color: #0f172a; margin-top: 6px; font-size: 0.95rem;"><?= htmlspecialchars($student_name) ?></div>
       <div style="font-size: 0.76rem; color: #64748b; margin-top: 2px;">LRN: <span style="font-family: monospace; font-weight: 700; color: #0284c7;"><?= htmlspecialchars($student_lrn ?: 'Unassigned') ?></span></div>
-      <div style="font-size: 0.76rem; color: #64748b; margin-top: 2px;"><?= htmlspecialchars($student_grade_level) ?> &bull; <?= htmlspecialchars($student_section ?: 'Senior High School') ?></div>
+      <div style="font-size: 0.76rem; color: #64748b; margin-top: 2px;"><?= htmlspecialchars($student_grade_level) ?> &bull; <?= htmlspecialchars($student_section ?: 'NOETHER') ?></div>
     </div>
 
   </div>
 
-  <!-- Printable Official SF9 / Report Card Sheet Container -->
-  <div id="printableReportCard" style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 32px 36px; box-shadow: 0 4px 16px rgba(0,0,0,0.04);">
-    
-    <!-- DepEd Official Letterhead -->
-    <div style="text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 16px; margin-bottom: 24px;">
-      <div style="display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 6px;">
-        <img src="assets/iAdminConnect%20LOGO.png" alt="School Seal" style="width: 58px; height: 58px; object-fit: contain; border-radius: 50%;" onerror="this.src='assets/logo.png'">
-        <div>
-          <div style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1.5px; color: #475569; font-weight: 600;">Republic of the Philippines &bull; Department of Education</div>
-          <div style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; color: #475569; font-weight: 600;">National Capital Region &bull; Division of Taguig City and Pateros</div>
-          <div style="font-size: 1.35rem; font-weight: 900; color: #0f172a; margin-top: 2px; letter-spacing: 0.5px;">TAGUIG SCIENCE HIGH SCHOOL</div>
-        </div>
+  <!-- Exact TagSci LEARNER'S PERFORMANCE REPORT Sheet -->
+  <div id="printableReportCard" style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 34px 38px; box-shadow: 0 4px 16px rgba(0,0,0,0.05); position: relative; overflow: hidden; font-family: Arial, Helvetica, sans-serif; color: #0f172a;">
+    <?php if (!$is_staff_printer): ?>
+      <div class="grade-watermark-overlay">
+        <div class="grade-watermark-line">VIEW ONLY &bull; NOT VALID FOR PRINTING</div>
+        <div class="grade-watermark-line">TAGUIG SCIENCE HIGH SCHOOL &bull; DO NOT SCREENSHOT</div>
+        <div class="grade-watermark-line">VIEW ONLY &bull; NOT VALID FOR PRINTING</div>
       </div>
-      <div style="font-size: 0.95rem; font-weight: 800; color: #0284c7; margin-top: 8px; text-transform: uppercase; letter-spacing: 0.5px;">
-        Learner Progress Report Card (School Form 9 &ndash; SF9)
+    <?php endif; ?>
+
+    <!-- Official Dual-Logo Header matching TagSci Photo 7 -->
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px;">
+      <img src="assets/templates/deped_seal.jpg" alt="DepEd Seal" style="width: 78px; height: 78px; object-fit: contain;">
+      <div style="text-align: center; line-height: 1.28;">
+        <div style="font-size: 0.9rem;">Republic of the Philippines</div>
+        <div style="font-size: 0.92rem;">Department of Education</div>
+        <div style="font-size: 0.88rem;">Schools Division Office of Taguig and Pateros</div>
+        <div style="font-size: 0.88rem;">Taguig City</div>
+        <div style="font-size: 1.12rem; font-weight: 900; margin-top: 2px;">TAGUIG SCIENCE HIGH SCHOOL</div>
+        <div style="font-size: 1.04rem; font-weight: 900;">LEARNER'S PERFORMANCE REPORT</div>
+        <div style="font-size: 0.9rem; font-weight: 600;">School Year <?= htmlspecialchars($sel_sy) ?></div>
       </div>
+      <img src="assets/templates/tagsci_seal.png" alt="TagSci Seal" style="width: 78px; height: 78px; object-fit: contain;">
     </div>
 
-    <!-- Learner Details Table -->
-    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 18px; margin-bottom: 22px; font-size: 0.88rem; line-height: 1.6;">
-      <div>
-        <div><strong>Student Name:</strong> <?= htmlspecialchars($student_name) ?></div>
-        <div><strong>Learner Reference Number (LRN):</strong> <span style="font-family: monospace; font-weight: 700; color: #0284c7;"><?= htmlspecialchars($student_lrn ?: 'Pending') ?></span></div>
-        <div><strong>Grade &amp; Section:</strong> <?= htmlspecialchars($student_grade_level) ?> &ndash; <?= htmlspecialchars($student_section ?: 'Regular') ?></div>
-        <div><strong>Track &amp; Strand:</strong> <?= htmlspecialchars($student_strand) ?></div>
-      </div>
-      <div>
-        <div><strong>School Year:</strong> <?= htmlspecialchars($sel_sy) ?></div>
-        <div><strong>Semester:</strong> <?= htmlspecialchars($sel_sem) ?></div>
-        <div><strong>Curriculum:</strong> Enhanced Basic Education (K-12)</div>
-        <div><strong>Status:</strong> <span style="color: #16a34a; font-weight: 700;">Officially Enrolled</span></div>
-      </div>
+    <!-- Learner Details Grid matching Photo 7 -->
+    <div style="display: grid; grid-template-columns: 1.8fr 0.7fr 1fr; gap: 8px 18px; margin-bottom: 18px; font-size: 0.92rem;">
+      <div><strong>Name:</strong> <span style="border-bottom: 1px solid #0f172a; padding: 0 8px 1px 8px; text-transform: uppercase;"><?= htmlspecialchars($student_name) ?></span></div>
+      <div><strong>Age:</strong> <span style="border-bottom: 1px solid #0f172a; padding: 0 12px 1px 12px;"><?= htmlspecialchars($student_age) ?></span></div>
+      <div><strong>Sex:</strong> <span style="border-bottom: 1px solid #0f172a; padding: 0 12px 1px 12px; text-transform: uppercase;"><?= htmlspecialchars($student_sex) ?></span></div>
+      <div><strong>LRN:</strong> <span style="border-bottom: 1px solid #0f172a; padding: 0 8px 1px 8px; font-family: monospace; font-weight: 700;"><?= htmlspecialchars($student_lrn ?: 'Pending') ?></span></div>
+      <div><strong>Grade:</strong> <span style="border-bottom: 1px solid #0f172a; padding: 0 14px 1px 14px;"><?= htmlspecialchars($clean_grade_num) ?></span></div>
+      <div><strong>Section:</strong> <span style="border-bottom: 1px solid #0f172a; padding: 0 10px 1px 10px; text-transform: uppercase;"><?= htmlspecialchars($student_section ?: 'NOETHER') ?></span></div>
     </div>
 
-    <!-- Official Report Card Table -->
+    <div style="text-align: center; font-weight: 900; font-size: 0.96rem; margin: 14px 0 10px 0; letter-spacing: 0.4px; text-transform: uppercase;">
+      LEARNING PROGRESS AND ACHIEVEMENT
+    </div>
+
+    <!-- Official Performance Report Table (Term 1, 2, 3) -->
     <?php if (empty($my_grades)): ?>
       <div style="text-align: center; padding: 48px 20px; background: #f8fafc; border-radius: 8px; border: 1.5px dashed #cbd5e1;">
         <div style="font-size: 2.2rem; margin-bottom: 8px;">📑</div>
         <div style="font-weight: 700; color: #334155; font-size: 1.05rem;">No Grade Records Encoded Yet</div>
         <div style="font-size: 0.85rem; color: #64748b; max-width: 460px; margin: 6px auto 0 auto; line-height: 1.5;">
-          Your quarterly grades for <strong>S.Y. <?= htmlspecialchars($sel_sy) ?> &ndash; <?= htmlspecialchars($sel_sem) ?></strong> have not yet been posted by your subject teachers or the Registrar.
+          Your Term 1&ndash;3 ratings for <strong>S.Y. <?= htmlspecialchars($sel_sy) ?></strong> have not yet been posted by your subject teachers or adviser.
         </div>
       </div>
     <?php else: ?>
-      <div style="overflow-x: auto; margin-bottom: 22px;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+      <div style="overflow-x: auto; margin-bottom: 24px;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem; border: 1.5px solid #0f172a;">
           <thead>
-            <tr style="background: #0f172a; color: white;">
-              <th style="padding: 12px 14px; text-align: left; border: 1px solid #0f172a;">Learning Areas / Subject Title</th>
-              <th style="padding: 12px 10px; text-align: center; border: 1px solid #0f172a; width: 75px;">Q1</th>
-              <th style="padding: 12px 10px; text-align: center; border: 1px solid #0f172a; width: 75px;">Q2</th>
-              <th style="padding: 12px 10px; text-align: center; border: 1px solid #0f172a; width: 105px;">Sem Final</th>
-              <th style="padding: 12px 10px; text-align: center; border: 1px solid #0f172a; width: 110px;">Action / Remarks</th>
+            <tr>
+              <th rowspan="2" style="padding: 10px 14px; text-align: center; border: 1px solid #0f172a; font-weight: 800;">Learning Areas</th>
+              <th colspan="3" style="padding: 7px; text-align: center; border: 1px solid #0f172a; font-weight: 800;">TERM</th>
+              <th rowspan="2" style="padding: 8px 10px; text-align: center; border: 1px solid #0f172a; width: 92px; font-weight: 800;">Final<br>Grade</th>
+              <th rowspan="2" style="padding: 8px 10px; text-align: center; border: 1px solid #0f172a; width: 110px; font-weight: 800;">Remarks</th>
+            </tr>
+            <tr>
+              <th style="padding: 6px; text-align: center; border: 1px solid #0f172a; width: 62px; font-weight: 800;">1</th>
+              <th style="padding: 6px; text-align: center; border: 1px solid #0f172a; width: 62px; font-weight: 800;">2</th>
+              <th style="padding: 6px; text-align: center; border: 1px solid #0f172a; width: 62px; font-weight: 800;">3</th>
             </tr>
           </thead>
           <tbody>
-            <?php foreach ($my_grades as $row): 
-              $is_p = (strtolower($row['remarks']) === 'passed');
-              $rem_color = $is_p ? '#166534' : '#b91c1c';
-              $rem_bg = $is_p ? '#ecfdf5' : '#fef2f2';
-            ?>
-              <tr style="border-bottom: 1px solid #e2e8f0;">
-                <td style="padding: 10px 14px; border: 1px solid #cbd5e1;">
-                  <div style="font-weight: 700; color: #0f172a;"><?= htmlspecialchars($row['subject_name']) ?></div>
-                  <?php if (!empty($row['subject_code'])): ?>
-                    <span style="font-size: 0.72rem; color: #64748b; font-family: monospace;"><?= htmlspecialchars($row['subject_code']) ?></span>
-                  <?php endif; ?>
-                </td>
-                <td style="padding: 10px; text-align: center; border: 1px solid #cbd5e1; font-weight: 600; color: #334155;">
-                  <?= ($row['q1'] !== null) ? number_format($row['q1'], 0) : '&ndash;' ?>
-                </td>
-                <td style="padding: 10px; text-align: center; border: 1px solid #cbd5e1; font-weight: 600; color: #334155;">
-                  <?= ($row['q2'] !== null) ? number_format($row['q2'], 0) : '&ndash;' ?>
-                </td>
-                <td style="padding: 10px; text-align: center; border: 1px solid #cbd5e1; font-weight: 800; font-size: 1rem; color: <?= ($row['final_grade'] >= 75) ? '#166534' : '#b91c1c' ?>;">
-                  <?= ($row['final_grade'] !== null) ? number_format($row['final_grade'], 0) : '&ndash;' ?>
-                </td>
-                <td style="padding: 10px; text-align: center; border: 1px solid #cbd5e1;">
-                  <span style="background: <?= $rem_bg ?>; color: <?= $rem_color ?>; font-weight: 800; font-size: 0.78rem; padding: 4px 10px; border-radius: 6px; display: inline-block;">
-                    <?= htmlspecialchars($row['remarks']) ?>
-                  </span>
-                </td>
+            <?php if (!empty($core_grades)): ?>
+              <tr>
+                <td style="padding: 7px 14px; border: 1px solid #0f172a; font-weight: 800; text-align: center;">Core Subjects:</td>
+                <td style="border: 1px solid #0f172a;"></td>
+                <td style="border: 1px solid #0f172a;"></td>
+                <td style="border: 1px solid #0f172a;"></td>
+                <td style="border: 1px solid #0f172a;"></td>
+                <td style="border: 1px solid #0f172a;"></td>
               </tr>
-            <?php endforeach; ?>
+              <?php foreach ($core_grades as $row): ?>
+                <tr>
+                  <td style="padding: 7px 14px; border: 1px solid #0f172a;"><?= htmlspecialchars($row['subject_name']) ?></td>
+                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a;"><?= ($row['q1'] !== null) ? number_format($row['q1'], 0) : '' ?></td>
+                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a;"><?= ($row['q2'] !== null) ? number_format($row['q2'], 0) : '' ?></td>
+                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a;"><?= ($row['q3'] !== null) ? number_format($row['q3'], 0) : '' ?></td>
+                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a; font-weight: 700;"><?= ($row['final_grade'] !== null) ? number_format($row['final_grade'], 0) : '' ?></td>
+                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a;"><?= ($row['final_grade'] !== null && !empty($row['remarks'])) ? htmlspecialchars($row['remarks']) : '' ?></td>
+                </tr>
+              <?php endforeach; ?>
+            <?php endif; ?>
+
+            <?php if (!empty($elective_grades)): ?>
+              <tr>
+                <td style="padding: 7px 14px; border: 1px solid #0f172a; font-weight: 800; text-align: center;">Elective Subjects:</td>
+                <td style="border: 1px solid #0f172a;"></td>
+                <td style="border: 1px solid #0f172a;"></td>
+                <td style="border: 1px solid #0f172a;"></td>
+                <td style="border: 1px solid #0f172a;"></td>
+                <td style="border: 1px solid #0f172a;"></td>
+              </tr>
+              <?php foreach ($elective_grades as $row): ?>
+                <tr>
+                  <td style="padding: 7px 14px; border: 1px solid #0f172a;"><?= htmlspecialchars($row['subject_name']) ?></td>
+                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a;"><?= ($row['q1'] !== null) ? number_format($row['q1'], 0) : '' ?></td>
+                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a;"><?= ($row['q2'] !== null) ? number_format($row['q2'], 0) : '' ?></td>
+                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a;"><?= ($row['q3'] !== null) ? number_format($row['q3'], 0) : '' ?></td>
+                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a; font-weight: 700;"><?= ($row['final_grade'] !== null) ? number_format($row['final_grade'], 0) : '' ?></td>
+                  <td style="padding: 7px; text-align: center; border: 1px solid #0f172a;"><?= ($row['final_grade'] !== null && !empty($row['remarks'])) ? htmlspecialchars($row['remarks']) : '' ?></td>
+                </tr>
+              <?php endforeach; ?>
+            <?php endif; ?>
           </tbody>
           <tfoot>
-            <tr style="background: #f8fafc; font-weight: 800; border-top: 2px solid #0f172a;">
-              <td style="padding: 14px; border: 1px solid #cbd5e1; text-align: right; text-transform: uppercase;">
-                General Weighted Average (GWA):
+            <tr style="font-weight: 800;">
+              <td colspan="4" style="padding: 9px 14px; border: 1px solid #0f172a; text-align: center; font-size: 0.94rem;">
+                General Average
               </td>
-              <td colspan="2" style="border: 1px solid #cbd5e1;"></td>
-              <td style="padding: 14px 10px; border: 1px solid #cbd5e1; text-align: center; font-size: 1.15rem; color: #166534;">
-                <?= ($gwa !== null) ? number_format($gwa, 2) : '--' ?>
+              <td style="padding: 9px 10px; border: 1px solid #0f172a; text-align: center; font-size: 0.98rem;">
+                <?= ($gwa !== null) ? number_format($gwa, 0) : '' ?>
               </td>
-              <td style="padding: 14px 10px; border: 1px solid #cbd5e1; text-align: center; font-weight: 800; color: <?= $honors_badge_color ?>;">
-                <?= $honors_text ?: '--' ?>
+              <td style="padding: 9px 10px; border: 1px solid #0f172a; text-align: center; font-weight: 800;">
+                <?= ($gwa !== null) ? (($gwa >= 75) ? 'Passed' : 'Failed') : '' ?>
               </td>
             </tr>
           </tfoot>
         </table>
       </div>
 
-      <!-- DepEd Grading Scale Legend -->
-      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; margin-bottom: 30px; font-size: 0.78rem; color: #475569; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">
-        <div><strong>Grading Scale:</strong> Outstanding (90-100) &bull; Very Satisfactory (85-89) &bull; Satisfactory (80-84) &bull; Fairly Satisfactory (75-79) &bull; Did Not Meet Expectations (Below 75)</div>
-        <div><strong>Passing Grade:</strong> 75%</div>
-      </div>
-
-      <!-- Official Signatures Block -->
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 50px; text-align: center;">
+      <!-- Official Signatures Block matching TagSci Photo 7 -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 28px;">
         <div>
-          <div style="border-bottom: 1.5px solid #0f172a; width: 80%; margin: 0 auto 6px auto;"></div>
-          <div style="font-weight: 800; font-size: 0.88rem; color: #0f172a;">CLASS ADVISER</div>
-          <div style="font-size: 0.76rem; color: #64748b;">Signature over Printed Name</div>
+          <div style="font-size: 0.92rem; margin-bottom: 22px;">Adviser:</div>
+          <div style="font-weight: 800; font-size: 0.95rem; text-transform: uppercase;"><?= htmlspecialchars($adviser_name) ?></div>
         </div>
-        <div>
-          <div style="border-bottom: 1.5px solid #0f172a; width: 80%; margin: 0 auto 6px auto;"></div>
-          <div style="font-weight: 800; font-size: 0.88rem; color: #0f172a;">SCHOOL PRINCIPAL / REGISTRAR</div>
-          <div style="font-size: 0.76rem; color: #64748b;">Official School Authorization &amp; Dry Seal</div>
+        <div style="text-align: center;">
+          <div style="font-size: 0.92rem; margin-bottom: 22px;">School Principal</div>
+          <div style="font-weight: 800; font-size: 0.95rem; text-transform: uppercase;">DONALD S. BRUNO</div>
         </div>
       </div>
     <?php endif; ?>
@@ -296,35 +352,124 @@ if ($gwa !== null) {
 
 </div>
 
-<!-- Print Stylesheet -->
 <style>
+<?php if (!$is_staff_printer): ?>
+.no-select-zone {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+#printableReportCard.privacy-blur {
+  filter: blur(22px) brightness(0.6);
+}
+.grade-watermark-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  align-items: center;
+  overflow: hidden;
+  opacity: 0.14;
+}
+.grade-watermark-line {
+  transform: rotate(-28deg);
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: #b91c1c;
+  letter-spacing: 3px;
+  white-space: nowrap;
+  text-transform: uppercase;
+  border: 2.5px solid #b91c1c;
+  padding: 5px 20px;
+  border-radius: 8px;
+}
 @media print {
-  body * {
-    visibility: hidden;
-  }
-  #printableReportCard, #printableReportCard * {
-    visibility: visible;
-  }
-  #printableReportCard {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    margin: 0;
-    padding: 20px;
-    border: none !important;
-    box-shadow: none !important;
-  }
-  .sidebar, header, .breadcrumb-nav, button {
-    display: none !important;
+  body * { display: none !important; }
+  .print-blocked-msg {
+    display: block !important;
+    text-align: center;
+    padding: 60px 20px;
+    font-family: sans-serif;
+    color: #991b1b;
+    font-size: 16pt;
+    font-weight: bold;
   }
 }
+<?php else: ?>
+@media print {
+  body * { visibility: hidden; }
+  #printableReportCard, #printableReportCard * { visibility: visible; }
+  #printableReportCard {
+    position: absolute; left: 0; top: 0; width: 100%;
+    margin: 0; padding: 20px; border: none !important; box-shadow: none !important;
+  }
+  .sidebar, header, .breadcrumb-nav, button { display: none !important; }
+}
+<?php endif; ?>
 </style>
 
 <script>
+<?php if ($is_staff_printer): ?>
 function printReportCard() {
   window.print();
 }
+<?php else: ?>
+const cardEl = document.getElementById('printableReportCard');
+const shieldEl = document.getElementById('privacy-shield-banner');
+
+function activateGradePrivacyBlur() {
+  if (cardEl) cardEl.classList.add('privacy-blur');
+  if (shieldEl) shieldEl.style.display = 'flex';
+}
+function deactivateGradePrivacyBlur() {
+  if (cardEl) cardEl.classList.remove('privacy-blur');
+  if (shieldEl) shieldEl.style.display = 'none';
+}
+
+window.addEventListener('blur', activateGradePrivacyBlur);
+window.addEventListener('focus', deactivateGradePrivacyBlur);
+document.addEventListener('visibilitychange', function() {
+  if (document.hidden) activateGradePrivacyBlur();
+  else deactivateGradePrivacyBlur();
+});
+
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('copy', e => e.preventDefault());
+document.addEventListener('cut', e => e.preventDefault());
+document.addEventListener('dragstart', e => e.preventDefault());
+
+document.addEventListener('keyup', function(e) {
+  if (e.key === 'PrintScreen' || e.keyCode === 44) {
+    activateGradePrivacyBlur();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText('Screenshot disabled per TagSci School Head Policy.').catch(() => {});
+    }
+    alert('Bawal ang pag-screenshot o pag-print base sa patakaran ng School Head. View-only lamang ito.');
+    deactivateGradePrivacyBlur();
+  }
+});
+
+document.addEventListener('keydown', function(e) {
+  const k = (e.key || '').toLowerCase();
+  if (
+    e.key === 'PrintScreen' || e.keyCode === 44 ||
+    e.key === 'F12' ||
+    ((e.ctrlKey || e.metaKey) && ['p', 's', 'c', 'u'].includes(k)) ||
+    ((e.ctrlKey || e.metaKey) && e.shiftKey && ['s', 'i', 'j', 'c'].includes(k)) ||
+    (e.metaKey && e.shiftKey && k === 's')
+  ) {
+    e.preventDefault();
+    activateGradePrivacyBlur();
+    alert('Bawal ang pag-print, pag-save, o pag-screenshot base sa patakaran ng School Head. View-only lamang ito.');
+    setTimeout(deactivateGradePrivacyBlur, 600);
+  }
+});
+<?php endif; ?>
 </script>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>

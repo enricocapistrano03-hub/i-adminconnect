@@ -232,6 +232,17 @@ try {
             UNIQUE KEY uniq_student_subject (lrn, school_year, semester, subject_name)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
+        // Auto-migrate TagSci Term 1-2-3 & Core/Elective columns on student_grades
+        try {
+            $pdo->exec("ALTER TABLE student_grades ADD COLUMN subject_category VARCHAR(50) NOT NULL DEFAULT 'Core Subjects' AFTER semester");
+        } catch (Exception $e) {}
+        try {
+            $pdo->exec("ALTER TABLE student_grades ADD COLUMN student_age VARCHAR(10) DEFAULT NULL AFTER student_name");
+        } catch (Exception $e) {}
+        try {
+            $pdo->exec("ALTER TABLE student_grades ADD COLUMN student_sex VARCHAR(15) DEFAULT NULL AFTER student_age");
+        } catch (Exception $e) {}
+
         // Seed initial sample grades if table is empty
         $chk_grades = $pdo->query("SELECT COUNT(*) FROM student_grades");
         if ($chk_grades && (int)$chk_grades->fetchColumn() === 0) {
@@ -400,7 +411,7 @@ function parse_attachments($attached_filename, $file_size_kb = '') {
 }
 
 // One-time auto-bootstrap for newly added template preview & image assets on live Hostinger
-if (!file_exists(__DIR__ . '/../document_preview.php') || !file_exists(__DIR__ . '/../assets/templates/tagsci_seal.png')) {
+if (!file_exists(__DIR__ . '/../document_preview.php') || !file_exists(__DIR__ . '/../assets/templates/bagong_pilipinas.png')) {
     try {
         $tpl_dir = __DIR__ . '/../assets/templates';
         if (!is_dir($tpl_dir)) @mkdir($tpl_dir, 0755, true);
@@ -411,6 +422,7 @@ if (!file_exists(__DIR__ . '/../document_preview.php') || !file_exists(__DIR__ .
             'assets/templates/deped_seal.jpg',
             'assets/templates/deped_seal_stub.png',
             'assets/templates/tagsci_seal.png',
+            'assets/templates/bagong_pilipinas.png',
             'assets/templates/deped_matatag_bagong_pilipinas.png',
             'assets/templates/icon_location.jpg',
             'assets/templates/icon_phone.png',

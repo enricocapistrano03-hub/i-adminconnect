@@ -54,6 +54,7 @@ $files = [
     'assets/templates/deped_seal.jpg',
     'assets/templates/deped_seal_stub.png',
     'assets/templates/tagsci_seal.png',
+    'assets/templates/bagong_pilipinas.png',
     'assets/templates/deped_matatag_bagong_pilipinas.png',
     'assets/templates/icon_location.jpg',
     'assets/templates/icon_phone.png',

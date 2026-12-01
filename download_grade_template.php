@@ -1,5 +1,5 @@
 <?php
-// Generates and downloads standard CSV grading sheet template for Teachers and Registrar
+// Generates and downloads Taguig Science High School Term 1-2-3 CSV grading template
 session_start();
 if (!isset($_SESSION['user_id']) || !in_array($_SESSION['role'] ?? '', ['teacher', 'registrar', 'admin'])) {
     http_response_code(403);
@@ -7,85 +7,127 @@ if (!isset($_SESSION['user_id']) || !in_array($_SESSION['role'] ?? '', ['teacher
 }
 
 header('Content-Type: text/csv; charset=utf-8');
-header('Content-Disposition: attachment; filename="student_grades_upload_template.csv"');
+header('Content-Disposition: attachment; filename="tagsci_grades_term_template.csv"');
 
 $output = fopen('php://output', 'w');
 
 // Add UTF-8 BOM for Excel compatibility
 fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF));
 
-// Column Headers
+// Column Headers matching TagSci Learner's Performance Report (Term 1, 2, 3)
 fputcsv($output, [
     'LRN',
     'Student Name',
+    'Age',
+    'Sex',
     'Grade Level',
     'Section',
     'School Year',
-    'Semester',
+    'Subject Category',
     'Subject Code',
     'Subject Name',
-    'Q1',
-    'Q2',
-    'Q3',
-    'Q4',
+    'Term 1',
+    'Term 2',
+    'Term 3',
     'Final Grade',
     'Remarks',
-    'Teacher Name'
+    'Adviser Name'
 ]);
 
-// Sample Rows to guide teachers
+// Sample Rows based on TagSci Senior High School Core & Elective Subjects
 fputcsv($output, [
-    '136887180001',
-    'Dela Cruz, Juan M.',
+    '40723170020',
+    'Manahan, Rei Joyce Farrah E.',
+    '16',
+    'FEMALE',
     'Grade 11',
-    'STEM - Einstein',
-    '2025-2026',
-    '1st Semester',
-    'OCC-11',
-    'Oral Communication in Context',
-    '88',
-    '90',
-    '',
-    '',
-    '89',
-    'Passed',
-    'Mr. Dela Cruz'
-]);
-
-fputcsv($output, [
-    '136887180001',
-    'Dela Cruz, Juan M.',
-    'Grade 11',
-    'STEM - Einstein',
-    '2025-2026',
-    '1st Semester',
-    'GENMATH-11',
-    'General Mathematics',
-    '86',
-    '90',
-    '',
-    '',
-    '88',
-    'Passed',
-    'Mrs. Reyes'
-]);
-
-fputcsv($output, [
-    '136887180002',
-    'Enrico Capistrano',
-    'Grade 11',
-    'STEM - Einstein',
-    '2025-2026',
-    '1st Semester',
-    'OCC-11',
-    'Oral Communication in Context',
-    '92',
+    'NOETHER',
+    '2026-2027',
+    'Core Subjects',
+    'EFFCOMM-11',
+    'Effective Communication',
     '94',
     '',
     '',
-    '93',
-    'Passed',
-    'Mr. Dela Cruz'
+    '',
+    '',
+    'ROLDAN DUMALAGAN'
+]);
+
+fputcsv($output, [
+    '40723170020',
+    'Manahan, Rei Joyce Farrah E.',
+    '16',
+    'FEMALE',
+    'Grade 11',
+    'NOETHER',
+    '2026-2027',
+    'Core Subjects',
+    'MABKOM-11',
+    'Mabisang Komunikasyon',
+    '92',
+    '',
+    '',
+    '',
+    '',
+    'ROLDAN DUMALAGAN'
+]);
+
+fputcsv($output, [
+    '40723170020',
+    'Manahan, Rei Joyce Farrah E.',
+    '16',
+    'FEMALE',
+    'Grade 11',
+    'NOETHER',
+    '2026-2027',
+    'Core Subjects',
+    'GENMATH-11',
+    'General Mathematics',
+    '91',
+    '',
+    '',
+    '',
+    '',
+    'ROLDAN DUMALAGAN'
+]);
+
+fputcsv($output, [
+    '40723170020',
+    'Manahan, Rei Joyce Farrah E.',
+    '16',
+    'FEMALE',
+    'Grade 11',
+    'NOETHER',
+    '2026-2027',
+    'Elective Subjects',
+    'GENCHEM1-11',
+    'General Chemistry 1',
+    '90',
+    '',
+    '',
+    '',
+    '',
+    'ROLDAN DUMALAGAN'
+]);
+
+fputcsv($output, [
+    '40723170020',
+    'Manahan, Rei Joyce Farrah E.',
+    '16',
+    'FEMALE',
+    'Grade 11',
+    'NOETHER',
+    '2026-2027',
+    'Elective Subjects',
+    'GENBIO1-11',
+    'General Biology 1',
+    '88',
+    '',
+    '',
+    '',
+    '',
+    'ROLDAN DUMALAGAN'
 ]);
 
 fclose($output);

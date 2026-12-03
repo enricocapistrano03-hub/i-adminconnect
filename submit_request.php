@@ -1089,22 +1089,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
               <option value="<?= $y ?>"><?= $y ?> (SY <?= ($y - 1) . '-' . $y ?>)</option>
             <?php endfor; ?>
           </select>
-          <small id="f137_year_hint" style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 3px;">Pumili sa listahan mula 2026 hanggang sa pagkakatatag ng TagSci (2004).</small>
-        </div>
-
-        <div style="grid-column: 1 / -1;">
-          <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">
-            Course / Program <span style="font-weight: normal; color: #64748b;">(Optional kung JHS/SHS Transferee — ilagay kung para sa Kolehiyo)</span>
-          </label>
-          <input 
-            type="text" 
-            name="f137_course" 
-            id="f137_course" 
-            class="form-control" 
-            placeholder="e.g., BS Computer Science, BS Civil Engineering, o Grade 11 STEM"
-            style="background: #ffffff;"
-          />
-          <small style="color: #15803d; font-size: 0.74rem; display: block; margin-top: 3px;">Ilalagay ito nang awtomatiko sa inyong SF10 / Form 137 Claim Stub.</small>
         </div>
 
         <div style="grid-column: 1 / -1;">
@@ -1122,9 +1106,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             oninput="handleTransfereeSchoolChange(this)"
             style="background: #ffffff;"
           />
-          <small style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 4px;">
-            🔍 Habang nagta-type, unti-unting lalabas ang mga pangalan ng Top 100+ Philippine Universities at Schools. Piliin ang inyong target school.
-          </small>
 
           <!-- Quick Suggestion Badges -->
           <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; align-items: center;">
@@ -1161,12 +1142,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <!-- Student Certificate Dedicated Student Information Panel (Shown for GMC, COG, and COE_ST) -->
     <div id="gmc-fields-group" style="display: none; background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 12px; padding: 18px 20px; margin-bottom: 22px;">
-      <div style="font-weight: 800; color: #166534; font-size: 0.98rem; margin-bottom: 6px; display: flex; align-items: center; gap: 8px;">
+      <div style="font-weight: 800; color: #166534; font-size: 0.98rem; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
         <span id="student-doc-icon">📜</span> <span id="student-doc-title">Student Information</span> <span id="student-doc-badge" style="font-size: 0.75rem; font-weight: 700; color: #15803d; background: #dcfce7; padding: 2px 8px; border-radius: 6px;">Required by Office</span>
       </div>
-      <p id="student-doc-desc" style="font-size: 0.82rem; color: #166534; margin: 0 0 14px 0; line-height: 1.45;">
-        Kinakailangan ang mga impormasyong ito upang mabilis at tumpak na maihanda ang inyong opisyal na sertipiko:
-      </p>
 
       <!-- Guidance Disciplinary Hold Alert (Shown dynamically if student has an active hold) -->
       <?php if ($has_guidance_hold && $guidance_hold_record): ?>
@@ -1304,7 +1282,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             placeholder="e.g., PUP Manila - College Admission / UST / DOST Scholarship / Employment"
             style="background: #ffffff;"
           />
-          <small id="student-doc-purpose-hint" style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 3px;">Pangalan ng school/kolehiyo o layunin kung bakit kinakailangan ang dokumento. May autocomplete sa Top 100 Universities.</small>
         </div>
 
         <!-- Optional Additional Notes -->
@@ -1854,7 +1831,6 @@ function updateRequirements(select) {
     const docIcon = document.getElementById('student-doc-icon');
     const docTitle = document.getElementById('student-doc-title');
     const docBadge = document.getElementById('student-doc-badge');
-    const docDesc = document.getElementById('student-doc-desc');
 
     const holdBox = document.getElementById('guidance-hold-warning-box');
     const submitBtn = document.getElementById('btn-submit-request');
@@ -1863,7 +1839,6 @@ function updateRequirements(select) {
       if (docIcon) docIcon.textContent = '📜';
       if (docTitle) docTitle.textContent = 'Good Moral Certificate Student Information';
       if (docBadge) docBadge.textContent = 'Required by Guidance Office';
-      if (docDesc) docDesc.textContent = 'Kinakailangan ng Guidance Office ang mga impormasyong ito upang mabilis at tumpak na maihanda ang inyong Certificate of Good Moral Character:';
 
       // Check Guidance Clearance Hold specifically for Good Moral Certificate
       const hasHold = <?= $has_guidance_hold ? 'true' : 'false' ?>;
@@ -1897,12 +1872,10 @@ function updateRequirements(select) {
         if (docIcon) docIcon.textContent = '📊';
         if (docTitle) docTitle.textContent = 'Certificate of Grades Student Information';
         if (docBadge) docBadge.textContent = 'Required by Registrar';
-        if (docDesc) docDesc.textContent = 'Kinakailangan ng Registrar ang mga impormasyong ito upang mabilis at tumpak na maihanda ang inyong Certificate of Grades:';
       } else if (code === 'COE_ST') {
         if (docIcon) docIcon.textContent = '🎓';
         if (docTitle) docTitle.textContent = 'Certificate of Enrollment Student Information';
         if (docBadge) docBadge.textContent = 'Required by Registrar';
-        if (docDesc) docDesc.textContent = 'Kinakailangan ng Registrar ang mga impormasyong ito upang ma-verify at maihanda ang inyong official Certificate of Enrollment:';
       }
     }
 

@@ -2,9 +2,9 @@
 // Generates and downloads Taguig Science High School Term 1-2-3 CSV grading template (All 8 Official Subjects)
 require_once __DIR__ . '/config/db_conn.php';
 
-if (!isset($_SESSION['user_id']) || !in_array($_SESSION['role'] ?? '', ['teacher', 'registrar', 'admin'])) {
+if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'teacher') {
     http_response_code(403);
-    die("Access denied");
+    die("Access denied. Only Teachers can download the grade upload template.");
 }
 
 header('Content-Type: text/csv; charset=utf-8');

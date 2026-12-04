@@ -1,5 +1,11 @@
 <?php
-$page_title_custom = '<div class="breadcrumb-nav">Dashboard &gt; Academic Records</div><h1>Student Grade Management &amp; Encoding</h1><p>Upload batch grading sheets via CSV, encode individual student grades, and generate official SF9 report cards.</p>';
+if (session_status() === PHP_SESSION_NONE) session_start();
+$session_role_preview = strtolower($_SESSION['role'] ?? '');
+if ($session_role_preview === 'teacher') {
+    $page_title_custom = '<div class="breadcrumb-nav">Dashboard &gt; Academic Records</div><h1>Student Grade Management &amp; Encoding</h1><p>Upload batch grading sheets via CSV, encode student grades, and manage official TagSci Term 1&ndash;3 records.</p>';
+} else {
+    $page_title_custom = '<div class="breadcrumb-nav">Dashboard &gt; Academic Records</div><h1>Student Grade Records (View &amp; Print)</h1><p>View and print official Taguig Science High School Learner\'s Performance Reports.</p>';
+}
 require_once __DIR__ . '/includes/header.php';
 
 // Access Control: Administrator, Registrar, and Teacher only
@@ -8,10 +14,17 @@ if (!in_array($user_role, ['admin', 'registrar', 'teacher'])) {
     exit();
 }
 
+$can_edit_grades = ($user_role === 'teacher');
 $success_msg = '';
 $error_msg = '';
 
 $action = $_POST['action'] ?? ($_GET['action'] ?? '');
+
+// Enforce Teacher-only write/upload authorization (Registrar & Admin are View & Print only)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($action, ['upload_csv', 'save_student_report', 'delete_grade', 'delete_student_report'], true) && !$can_edit_grades) {
+    $error_msg = "Access Denied: Only Teachers are authorized to upload, encode, edit, or delete student grades. Registrar and Admin accounts are View & Print only.";
+    $action = '';
+}
 
 // -----------------------------------------------------------------------------
 // 1. Handle Batch CSV Upload
@@ -513,18 +526,25 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
   <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 18px;">
     
     <!-- Action Buttons -->
-    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-      <button type="button" class="btn-primary-cta" onclick="openUploadModal()" style="display: inline-flex; align-items: center; gap: 6px; background: #0284c7; padding: 10px 18px; font-size: 0.88rem;">
-        <span>📂 Upload CSV / Excel</span>
-      </button>
+    <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+      <?php if ($can_edit_grades): ?>
+        <button type="button" class="btn-primary-cta" onclick="openUploadModal()" style="display: inline-flex; align-items: center; gap: 6px; background: #0284c7; padding: 10px 18px; font-size: 0.88rem;">
+          <span>📂 Upload CSV / Excel</span>
+        </button>
 
-      <button type="button" class="btn-primary-cta" onclick="openNewStudentReportModal()" style="display: inline-flex; align-items: center; gap: 6px; background: #16a34a; padding: 10px 18px; font-size: 0.88rem;">
-        <span>➕ Encode Student Grades (All Subjects)</span>
-      </button>
+        <button type="button" class="btn-primary-cta" onclick="openNewStudentReportModal()" style="display: inline-flex; align-items: center; gap: 6px; background: #16a34a; padding: 10px 18px; font-size: 0.88rem;">
+          <span>➕ Encode Student Grades (All Subjects)</span>
+        </button>
 
-      <a href="download_grade_template.php" class="btn-primary-cta" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; text-decoration: none; padding: 10px 16px; font-size: 0.88rem; display: inline-flex; align-items: center; gap: 6px;">
-        <span>📥 Download CSV Template</span>
-      </a>
+        <a href="download_grade_template.php" class="btn-primary-cta" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; text-decoration: none; padding: 10px 16px; font-size: 0.88rem; display: inline-flex; align-items: center; gap: 6px;">
+          <span>📥 Download CSV Template</span>
+        </a>
+      <?php else: ?>
+        <div style="background: #eff6ff; border: 1.5px solid #bfdbfe; color: #1e40af; padding: 9px 16px; border-radius: 10px; font-size: 0.84rem; font-weight: 700; display: inline-flex; align-items: center; gap: 8px;">
+          <span>🖨️</span>
+          <span>View &amp; Print Mode Only &mdash; Only Teachers can upload or edit student grades</span>
+        </div>
+      <?php endif; ?>
     </div>
 
     <!-- Search & Filter Form -->
@@ -561,7 +581,11 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
   <!-- Quick View Switcher (By Student Fast Edit vs Individual Subject Rows) -->
   <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; background: #f8fafc; padding: 10px 14px; border-radius: 10px; border: 1px solid #e2e8f0;">
     <div style="font-size: 0.83rem; color: #475569;">
-      💡 <strong>Mabilisang Pag-edit:</strong> Pindutin ang <strong>✏️ Edit All Grades</strong> sa tabi ng estudyante para sabay-sabay na ma-edit ang lahat ng subjects at Term 1&ndash;3 grades sa iisang screen.
+      <?php if ($can_edit_grades): ?>
+        💡 <strong>Mabilisang Pag-edit:</strong> Pindutin ang <strong>✏️ Edit All Grades</strong> sa tabi ng estudyante para sabay-sabay na ma-edit ang lahat ng subjects at Term 1&ndash;3 grades sa iisang screen.
+      <?php else: ?>
+        🖨️ <strong>View &amp; Print Records:</strong> Pindutin ang <strong>📜 View &amp; Print Report</strong> sa tabi ng estudyante upang tingnan at i-print sa A4 ang opisyal na <em>Learner's Performance Report</em>.
+      <?php endif; ?>
     </div>
     <div style="display: inline-flex; gap: 6px; background: #e2e8f0; padding: 3px; border-radius: 8px;">
       <?php
@@ -599,7 +623,7 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
               <td colspan="7" style="text-align: center; color: #94a3b8; padding: 48px 20px;">
                 <div style="font-size: 2.2rem; margin-bottom: 8px;">📊</div>
                 <div style="font-weight: 700; color: #475569; font-size: 1rem;">No grade records found</div>
-                <div style="font-size: 0.85rem; color: #94a3b8; margin-top: 4px;">Click <strong>"Encode Student Grades (All Subjects)"</strong> or <strong>"Upload CSV / Excel"</strong> to add records.</div>
+                <div style="font-size: 0.85rem; color: #94a3b8; margin-top: 4px;"><?= $can_edit_grades ? 'Click <strong>"Encode Student Grades (All Subjects)"</strong> or <strong>"Upload CSV / Excel"</strong> to add records.' : 'No grade records have been uploaded by Teachers yet.' ?></div>
               </td>
             </tr>
           <?php else: ?>
@@ -644,27 +668,31 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
                   <?php endif; ?>
                 </td>
                 <td style="text-align: center; white-space: nowrap;">
+                  <?php if ($can_edit_grades): ?>
+                    <button type="button"
+                      class="btn-primary-cta"
+                      style="padding: 6px 12px; font-size: 0.78rem; background: #16a34a; color: white; border: none;"
+                      onclick='openEditStudentReport(<?= json_encode($stu['lrn']) ?>, <?= json_encode($stu['school_year']) ?>)'
+                      title="Edit All Subjects & Grades">
+                      ✏️ Edit All Grades
+                    </button>
+                  <?php endif; ?>
                   <button type="button"
                     class="btn-primary-cta"
-                    style="padding: 6px 12px; font-size: 0.78rem; background: #16a34a; color: white; border: none;"
-                    onclick='openEditStudentReport(<?= json_encode($stu['lrn']) ?>, <?= json_encode($stu['school_year']) ?>)'
-                    title="Edit All Subjects & Grades">
-                    ✏️ Edit All Grades
-                  </button>
-                  <button type="button"
-                    class="btn-primary-cta"
-                    style="padding: 6px 10px; font-size: 0.78rem; background: #f8fafc; color: #0284c7; border: 1px solid #bae6fd; box-shadow: none;"
+                    style="padding: 6px 12px; font-size: 0.78rem; background: <?= $can_edit_grades ? '#f8fafc' : '#0284c7' ?>; color: <?= $can_edit_grades ? '#0284c7' : '#ffffff' ?>; border: <?= $can_edit_grades ? '1px solid #bae6fd' : 'none' ?>; box-shadow: none;"
                     onclick='viewStudentCard(<?= json_encode($stu['lrn']) ?>, <?= json_encode($stu['student_name']) ?>, <?= json_encode($stu['school_year']) ?>, <?= json_encode($stu['semester']) ?>)'
-                    title="View Learner's Performance Report">
-                    📜 Report
+                    title="<?= $can_edit_grades ? "View Learner's Performance Report" : "View & Print Learner's Performance Report" ?>">
+                    <?= $can_edit_grades ? '📜 Report' : '📜 View &amp; Print Report' ?>
                   </button>
-                  <button type="button"
-                    class="btn-primary-cta"
-                    style="padding: 6px 9px; font-size: 0.78rem; background: #fff1f2; color: #e11d48; border: 1px solid #fecdd3; box-shadow: none;"
-                    onclick='deleteStudentReport(<?= json_encode($stu['lrn']) ?>, <?= json_encode($stu['school_year']) ?>, <?= json_encode($stu['student_name']) ?>)'
-                    title="Delete All Grades for this School Year">
-                    🗑️
-                  </button>
+                  <?php if ($can_edit_grades): ?>
+                    <button type="button"
+                      class="btn-primary-cta"
+                      style="padding: 6px 9px; font-size: 0.78rem; background: #fff1f2; color: #e11d48; border: 1px solid #fecdd3; box-shadow: none;"
+                      onclick='deleteStudentReport(<?= json_encode($stu['lrn']) ?>, <?= json_encode($stu['school_year']) ?>, <?= json_encode($stu['student_name']) ?>)'
+                      title="Delete All Grades for this School Year">
+                      🗑️
+                    </button>
+                  <?php endif; ?>
                 </td>
               </tr>
             <?php endforeach; ?>
@@ -693,7 +721,7 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
               <td colspan="10" style="text-align: center; color: #94a3b8; padding: 48px 20px;">
                 <div style="font-size: 2.2rem; margin-bottom: 8px;">📊</div>
                 <div style="font-weight: 700; color: #475569; font-size: 1rem;">No grade records found</div>
-                <div style="font-size: 0.85rem; color: #94a3b8; margin-top: 4px;">Click <strong>"Upload CSV / Excel"</strong> or <strong>"Encode Student Grades (All Subjects)"</strong> to add records.</div>
+                <div style="font-size: 0.85rem; color: #94a3b8; margin-top: 4px;"><?= $can_edit_grades ? 'Click <strong>"Upload CSV / Excel"</strong> or <strong>"Encode Student Grades (All Subjects)"</strong> to add records.' : 'No grade records have been uploaded by Teachers yet.' ?></div>
               </td>
             </tr>
           <?php else: ?>
@@ -752,25 +780,27 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
                 <td style="text-align: center; white-space: nowrap;">
                   <button type="button"
                     class="btn-primary-cta"
-                    style="padding: 6px 10px; font-size: 0.78rem; background: #f8fafc; color: #0284c7; border: 1px solid #bae6fd; box-shadow: none;"
+                    style="padding: 6px 10px; font-size: 0.78rem; background: <?= $can_edit_grades ? '#f8fafc' : '#0284c7' ?>; color: <?= $can_edit_grades ? '#0284c7' : '#ffffff' ?>; border: <?= $can_edit_grades ? '1px solid #bae6fd' : 'none' ?>; box-shadow: none;"
                     onclick='viewStudentCard(<?= json_encode($row['lrn']) ?>, <?= json_encode($row['student_name']) ?>, <?= json_encode($row['school_year']) ?>, <?= json_encode($row['semester']) ?>)'
-                    title="View Learner's Performance Report">
-                    📜 Report
+                    title="<?= $can_edit_grades ? "View Learner's Performance Report" : "View & Print Learner's Performance Report" ?>">
+                    <?= $can_edit_grades ? '📜 Report' : '📜 View &amp; Print' ?>
                   </button>
-                  <button type="button"
-                    class="btn-primary-cta"
-                    style="padding: 6px 10px; font-size: 0.78rem; background: #dcfce7; color: #166534; border: 1px solid #86efac; box-shadow: none;"
-                    onclick='openEditStudentReport(<?= json_encode($row['lrn']) ?>, <?= json_encode($row['school_year']) ?>)'
-                    title="Edit All Subjects & Grades for this Student">
-                    ✏️
-                  </button>
-                  <button type="button"
-                    class="btn-primary-cta"
-                    style="padding: 6px 10px; font-size: 0.78rem; background: #fff1f2; color: #e11d48; border: 1px solid #fecdd3; box-shadow: none;"
-                    onclick="deleteGrade(<?= $row['id'] ?>, '<?= htmlspecialchars(addslashes($row['student_name'])) ?>', '<?= htmlspecialchars(addslashes($row['subject_name'])) ?>')"
-                    title="Delete Subject Row">
-                    🗑️
-                  </button>
+                  <?php if ($can_edit_grades): ?>
+                    <button type="button"
+                      class="btn-primary-cta"
+                      style="padding: 6px 10px; font-size: 0.78rem; background: #dcfce7; color: #166534; border: 1px solid #86efac; box-shadow: none;"
+                      onclick='openEditStudentReport(<?= json_encode($row['lrn']) ?>, <?= json_encode($row['school_year']) ?>)'
+                      title="Edit All Subjects & Grades for this Student">
+                      ✏️
+                    </button>
+                    <button type="button"
+                      class="btn-primary-cta"
+                      style="padding: 6px 10px; font-size: 0.78rem; background: #fff1f2; color: #e11d48; border: 1px solid #fecdd3; box-shadow: none;"
+                      onclick="deleteGrade(<?= $row['id'] ?>, '<?= htmlspecialchars(addslashes($row['student_name'])) ?>', '<?= htmlspecialchars(addslashes($row['subject_name'])) ?>')"
+                      title="Delete Subject Row">
+                      🗑️
+                    </button>
+                  <?php endif; ?>
                 </td>
               </tr>
             <?php endforeach; ?>
@@ -781,6 +811,7 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
   </div>
 </div>
 
+<?php if ($can_edit_grades): ?>
 <!-- ========================================================================= -->
 <!-- Modal 1: Batch Upload CSV                                                 -->
 <!-- ========================================================================= -->
@@ -983,6 +1014,7 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
     </form>
   </div>
 </div>
+<?php endif; ?>
 
 <!-- ========================================================================= -->
 <!-- Modal 3: TagSci Official Learner's Performance Report Modal               -->
@@ -1088,6 +1120,7 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
   </div>
 </div>
 
+<?php if ($can_edit_grades): ?>
 <!-- ========================================================================= -->
 <!-- Modal 4: Delete Confirmation                                              -->
 <!-- ========================================================================= -->
@@ -1112,6 +1145,7 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
     </form>
   </div>
 </div>
+<?php endif; ?>
 
 <style>
 @page {

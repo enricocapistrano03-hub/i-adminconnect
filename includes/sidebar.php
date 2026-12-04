@@ -31,7 +31,7 @@ if (in_array($role, ['admin', 'registrar']) && isset($pdo)) {
         <span>Records</span>
       </a>
       <a href="grades_management.php" class="nav-item <?= $current_page === 'grades_management.php' ? 'active' : '' ?>">
-        <span>Grade Management</span>
+        <span>Grade Records (View &amp; Print)</span>
       </a>
       <a href="guidance_records.php" class="nav-item <?= $current_page === 'guidance_records.php' ? 'active' : '' ?>" style="display: flex; align-items: center; justify-content: space-between;">
         <span>Guidance Hold List</span>
@@ -56,7 +56,7 @@ if (in_array($role, ['admin', 'registrar']) && isset($pdo)) {
         <span>View Assigned Request</span>
       </a>
       <a href="grades_management.php" class="nav-item <?= $current_page === 'grades_management.php' ? 'active' : '' ?>">
-        <span>Grade Records &amp; Upload</span>
+        <span>Grade Records (View &amp; Print)</span>
       </a>
       <a href="guidance_records.php" class="nav-item <?= $current_page === 'guidance_records.php' ? 'active' : '' ?>" style="display: flex; align-items: center; justify-content: space-between;">
         <span>Guidance Hold List</span>

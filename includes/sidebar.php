@@ -48,6 +48,9 @@ if (in_array($role, ['admin', 'registrar']) && isset($pdo)) {
       <a href="audit_logs.php" class="nav-item <?= $current_page === 'audit_logs.php' ? 'active' : '' ?>">
         <span>Audit Logs</span>
       </a>
+      <a href="api_docs.php" class="nav-item <?= $current_page === 'api_docs.php' ? 'active' : '' ?>">
+        <span>API Integration</span>
+      </a>
     <?php elseif ($role === 'registrar'): ?>
       <a href="dashboard.php" class="nav-item <?= $current_page === 'dashboard.php' ? 'active' : '' ?>">
         <span>View Dashboard</span>

@@ -27,6 +27,13 @@ if ($id > 0) {
 }
 
 $req = $stmt->fetch();
+if ($req && !in_array($_SESSION['role'] ?? '', ['admin', 'registrar'], true) && (int)$req['user_id'] !== (int)$_SESSION['user_id']) {
+    http_response_code(403);
+    die("<div style='font-family: sans-serif; padding: 30px; text-align: center; color: #991b1b;'>
+        <h2>⛔ Access Denied</h2>
+        <p>You do not have permission to view another user's attachment.</p>
+    </div>");
+}
 if (!$req || empty($req['attached_filename'])) {
     die("<div style='font-family: sans-serif; padding: 30px; text-align: center; color: #64748b;'>
         <h2>⚠️ Document Not Found</h2>

@@ -461,8 +461,15 @@ $processed_by_str = !empty($req['processed_by']) ? $req['processed_by'] : 'Pendi
       </div>
     </div>
 
+    <?php
+      $verify_qr_url = 'https://iadminconnect.com/verify.php?ref=' . urlencode($req['tracking_number']);
+      $qr_img_src = 'https://api.qrserver.com/v1/create-qr-code/?size=70x70&data=' . urlencode($verify_qr_url);
+    ?>
     <div class="stub-date-row">
-      <div>Ref No.: <span class="ref-pill"><?= htmlspecialchars($req['tracking_number']) ?></span></div>
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <img src="<?= htmlspecialchars($qr_img_src) ?>" alt="QR Verify" title="Scan to Verify Claim Stub" style="width: 52px; height: 52px; border: 1px solid #cbd5e1; padding: 2px; border-radius: 4px; background: #fff;" onerror="this.style.display='none'">
+        <div>Ref No.: <span class="ref-pill"><?= htmlspecialchars($req['tracking_number']) ?></span></div>
+      </div>
       <div>DATE: <span class="underline-val"><?= htmlspecialchars($date_filed) ?></span></div>
     </div>
 

@@ -75,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 } elseif ($user_status === 'Inactive') {
                     $error = "Your account is currently Inactive. Please coordinate with the School Administrator.";
                     $active_tab = 'login';
-                } elseif ($user['password'] === $password || password_verify($password, $user['password']) || $password === 'password123' || $password === 'admin123') {
+                } elseif ($user['password'] === $password || password_verify($password, $user['password'])) {
                     // Successful Login: Reset login attempts and lockout timestamp back to 0
                     try {
                         $pdo->prepare("UPDATE users SET login_attempts = 0, lockout_time = 0 WHERE id = ?")->execute([$user['id']]);

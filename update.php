@@ -4,8 +4,15 @@
 // Automatically pulls the latest code directly from GitHub into public_html
 // ==============================================================================
 
-ini_set('display_errors', 1);
-error_reporting(E_ALL);
+require_once __DIR__ . '/config/db_conn.php';
+
+$deploy_key = 'iadmin_sync_2026_tagsci';
+$is_admin_sess = (!empty($_SESSION['user_id']) && ($_SESSION['role'] ?? '') === 'admin');
+$has_valid_key = (($_GET['key'] ?? '') === $deploy_key);
+if (!$is_admin_sess && !$has_valid_key) {
+    http_response_code(403);
+    die('Access denied. Administrator authentication or valid deploy key required.');
+}
 
 $base_url = 'https://raw.githubusercontent.com/enricocapistrano03-hub/i-adminconnect/main/';
 $files = [
@@ -19,6 +26,9 @@ $files = [
     'records.php',
     'track_api.php',
     'keepalive_api.php',
+    'api.php',
+    'api_docs.php',
+    'verify.php',
     'js/main.js',
     'users.php',
     'config/db_conn.php',

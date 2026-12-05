@@ -625,7 +625,9 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
             min="<?= date('Y-m-d') ?>"
             required
             style="font-size: 0.92rem; font-weight: 600;"
+            onchange="checkPickupHoliday(this.value)"
           />
+          <div id="holiday-api-status" style="margin-top: 6px; font-size: 0.78rem; color: #475569;"></div>
         </div>
         <div style="align-self: flex-end;">
           <button type="submit" class="btn-primary-cta" style="background: #2563eb; padding: 9px 22px; font-size: 0.88rem; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);">
@@ -906,6 +908,78 @@ function submitAction(type) {
 
   form.submit();
 }
+
+// External PH Public Holiday REST API Check for Form 137 Pickup Date
+const phHolidayCache = {};
+async function fetchPhHolidays(year) {
+  if (phHolidayCache[year]) return phHolidayCache[year];
+  try {
+    const res = await fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/PH`);
+    if (!res.ok) return null;
+    const list = await res.json();
+    const map = {};
+    list.forEach(item => { map[item.date] = item.localName || item.name; });
+    phHolidayCache[year] = map;
+    return map;
+  } catch (e) {
+    return null;
+  }
+}
+
+function formatYmdLocal(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+async function checkPickupHoliday(dateStr) {
+  const statusEl = document.getElementById('holiday-api-status');
+  if (!statusEl || !dateStr) return;
+
+  statusEl.innerHTML = '⏳ Checking Philippine Public Holiday API...';
+  const parts = dateStr.split('-').map(Number);
+  const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+  const holidays = await fetchPhHolidays(parts[0]);
+
+  const isUnavailable = (d, holMap) => {
+    const dow = d.getDay();
+    if (dow === 0 || dow === 6) return (dow === 0 ? 'Sunday (Weekend)' : 'Saturday (Weekend)');
+    const ymd = formatYmdLocal(d);
+    if (holMap && holMap[ymd]) return 'PH Holiday: ' + holMap[ymd];
+    return null;
+  };
+
+  const issue = isUnavailable(dt, holidays);
+  if (!issue) {
+    statusEl.innerHTML = holidays
+      ? '<span style="color:#15803d; font-weight:700;">✅ Valid Working Day</span> <span style="color:#64748b;">(Verified via PH Public Holiday API)</span>'
+      : '<span style="color:#15803d; font-weight:700;">✅ Weekday Selected</span>';
+    return;
+  }
+
+  // Compute nearest next working day
+  const nextDt = new Date(dt.getTime());
+  for (let i = 0; i < 14; i++) {
+    nextDt.setDate(nextDt.getDate() + 1);
+    if (!isUnavailable(nextDt, holidays)) break;
+  }
+  const nextYmd = formatYmdLocal(nextDt);
+  statusEl.innerHTML = `<span style="color:#b45309; font-weight:700;">⚠️ ${issue}</span> &mdash; Next Working Day: <strong>${nextYmd}</strong> <button type="button" onclick="applyRecommendedPickupDate('${nextYmd}')" style="margin-left:6px; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; border-radius:6px; padding:2px 8px; font-size:0.74rem; font-weight:700; cursor:pointer;">Use ${nextYmd}</button>`;
+}
+
+function applyRecommendedPickupDate(ymd) {
+  const inp = document.getElementById('f137_pickup_date_input');
+  if (inp) {
+    inp.value = ymd;
+    checkPickupHoliday(ymd);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  const inp = document.getElementById('f137_pickup_date_input');
+  if (inp && inp.value) checkPickupHoliday(inp.value);
+});
 </script>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>

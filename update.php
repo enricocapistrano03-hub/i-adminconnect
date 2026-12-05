@@ -27,7 +27,6 @@ $files = [
     'track_api.php',
     'keepalive_api.php',
     'api.php',
-    'api_docs.php',
     'verify.php',
     'js/main.js',
     'users.php',
@@ -87,6 +86,9 @@ $ctx = stream_context_create([
 
 $success_count = 0;
 $log = [];
+if (file_exists(__DIR__ . '/api_docs.php')) {
+    @unlink(__DIR__ . '/api_docs.php');
+}
 
 foreach ($files as $rel_path) {
     $encoded_path = implode('/', array_map('rawurlencode', explode('/', $rel_path)));

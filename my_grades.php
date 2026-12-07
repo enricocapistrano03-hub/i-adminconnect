@@ -131,12 +131,12 @@ $clean_grade_num = trim(str_ireplace('Grade', '', $student_grade_level));
       <div style="font-size: 3rem; margin-bottom: 12px;">🔒</div>
       <h2 style="margin: 0 0 8px 0;">View Protected (Anti-Screenshot &amp; Anti-Print Mode)</h2>
       <p style="max-width: 480px; margin: 0 auto; color: #cbd5e1; line-height: 1.5;">
-        Naka-blur ang Learner's Performance Report habang wala sa aktibong window upang maprotektahan laban sa screen capture.
+        The Learner's Performance Report is blurred while outside the active window to help prevent screen capture. Click back on this page to view your grades.
       </p>
     </div>
   </div>
   <div class="print-blocked-msg" style="display: none;">
-    ⛔ PRINTING DISABLED BY SCHOOL POLICY<br><br>
+    ⛔ PRINTING DISABLED<br><br>
     Official report cards cannot be printed online by students.<br>
     Please request an official dry-sealed hard copy at Taguig Science High School Office of the Registrar.
   </div>
@@ -144,12 +144,12 @@ $clean_grade_num = trim(str_ireplace('Grade', '', $student_grade_level));
 
 <div class="content-card <?= !$is_staff_printer ? 'no-select-zone' : '' ?>">
 
-  <!-- Delimitation Notice for Students & Teachers -->
+  <!-- View-Only Notice for Students & Teachers -->
   <?php if (!$is_staff_printer): ?>
     <div style="background: #fef2f2; border: 1.5px solid #fca5a5; color: #991b1b; padding: 12px 16px; border-radius: 10px; margin-bottom: 18px; font-size: 0.85rem; line-height: 1.45; display: flex; align-items: flex-start; gap: 10px;">
       <span style="font-size: 1.3rem;">🔒</span>
       <div>
-        <strong>View-Only Mode (School Head Delimitation Policy):</strong> Puro pagtingin lamang ito para masuri ang inyong mga grado. <strong>Ipinagbabawal ang pag-print o pag-screenshot.</strong> Kung kailangan ng opisyal na printed copy, mag-request o magsadya sa Office of the Registrar.
+        <strong>View-Only Mode:</strong> This page is for viewing your grades only. <strong>Printing or taking screenshots is not allowed.</strong> If you need an official printed copy, please submit a request or visit the Office of the Registrar.
       </div>
     </div>
   <?php endif; ?>
@@ -457,9 +457,9 @@ document.addEventListener('keyup', function(e) {
   if (e.key === 'PrintScreen' || e.keyCode === 44) {
     activateGradePrivacyBlur();
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText('Screenshot disabled per TagSci School Head Policy.').catch(() => {});
+      navigator.clipboard.writeText('Screenshots are disabled for this view-only grade report.').catch(() => {});
     }
-    alert('Bawal ang pag-screenshot o pag-print base sa patakaran ng School Head. View-only lamang ito.');
+    alert('Screenshots and printing are disabled for this grade report. View-only access only.');
     deactivateGradePrivacyBlur();
   }
 });
@@ -475,7 +475,7 @@ document.addEventListener('keydown', function(e) {
   ) {
     e.preventDefault();
     activateGradePrivacyBlur();
-    alert('Bawal ang pag-print, pag-save, o pag-screenshot base sa patakaran ng School Head. View-only lamang ito.');
+    alert('Printing, saving, and screenshots are disabled for this grade report. View-only access only.');
     setTimeout(deactivateGradePrivacyBlur, 600);
   }
 });

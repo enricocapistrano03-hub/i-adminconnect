@@ -406,7 +406,7 @@ $processed_by_str = !empty($req['processed_by']) ? $req['processed_by'] : 'Pendi
         <div style="font-size: 3rem; margin-bottom: 12px;">🔒</div>
         <h2 style="margin: 0 0 8px 0;">View Protected (Anti-Screenshot &amp; Anti-Print Mode)</h2>
         <p style="max-width: 480px; margin: 0 auto 18px auto; color: #cbd5e1; line-height: 1.5;">
-          Naka-blur ang Claim Stub habang wala sa aktibong window upang maiwasan ang screen capture. I-click pabalik ang pahinang ito upang makita ang schedule.
+          The Claim Stub is blurred while outside the active window to help prevent screen capture. Click back on this page to view your pickup schedule.
         </p>
       </div>
     </div>
@@ -433,9 +433,9 @@ $processed_by_str = !empty($req['processed_by']) ? $req['processed_by'] : 'Pendi
 
   <div class="stub-info-banner">
     <?php if ($is_staff): ?>
-      🎫 <strong>Registrar / Admin Copy:</strong> Maaari ninyong i-edit direkta ang anumang field kung kinakailangan o i-click ang <strong>Print Claim Stub</strong> para sa hard copy.
+      🎫 <strong>Registrar / Admin Copy:</strong> You can edit any field directly if needed or click <strong>Print Claim Stub</strong> for the hard copy.
     <?php else: ?>
-      🔒 <strong>TagSci SF10 / Form 137 Claim Stub (View Only):</strong> Puro pagtingin (View-Only) lamang ito base sa patakaran ng School Head. <strong>Ipinagbabawal ang pag-print o pag-screenshot.</strong> Ipakita lamang ang portal screen na ito sa <strong>Office of the Registrar</strong> kasama ang inyong Valid ID pagdating ng nakatakdang <strong>Release Date</strong>.<br>
+      🔒 <strong>TagSci SF10 / Form 137 Claim Stub (View Only):</strong> This Claim Stub is for viewing only. <strong>Printing or taking screenshots is not allowed.</strong> Please show this portal screen at the <strong>Office of the Registrar</strong> together with your Valid ID on your scheduled <strong>Release Date</strong>.<br>
       <span style="color: #92400e; font-weight: 700; display: inline-block; margin-top: 5px; line-height: 1.4;">Note: PLEASE OBSERVE PROPER DRESS CODE<br>No ID, No Entry. Strictly no sleeveless tops, shorts, ripped jeans, or slippers inside the campus.</span>
     <?php endif; ?>
   </div>
@@ -475,7 +475,7 @@ $processed_by_str = !empty($req['processed_by']) ? $req['processed_by'] : 'Pendi
 
     <div class="stub-title">SF10/FORM 137 CLAIM STUB</div>
 
-    <div class="stub-fields" <?= $is_staff ? 'contenteditable="true" title="Registrar: Maaaring i-edit kung may dagdag na impormasyon"' : '' ?>>
+    <div class="stub-fields" <?= $is_staff ? 'contenteditable="true" title="Registrar: Click to edit if additional details are needed"' : '' ?>>
       <div class="field-row">
         <span class="field-label">Name of Student:</span>
         <span class="field-line"><?= htmlspecialchars($stu_name) ?></span>
@@ -546,9 +546,9 @@ $processed_by_str = !empty($req['processed_by']) ? $req['processed_by'] : 'Pendi
       if (e.key === 'PrintScreen' || e.keyCode === 44) {
         activatePrivacyBlur();
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText('Screenshot disabled per TagSci School Head Policy.').catch(() => {});
+          navigator.clipboard.writeText('Screenshots are disabled for this view-only Claim Stub.').catch(() => {});
         }
-        alert('Bawal ang pag-screenshot o pag-print base sa patakaran ng School Head. View-only lamang ito.');
+        alert('Screenshots and printing are disabled for this Claim Stub. View-only access only.');
         deactivatePrivacyBlur();
       }
     });
@@ -564,7 +564,7 @@ $processed_by_str = !empty($req['processed_by']) ? $req['processed_by'] : 'Pendi
       ) {
         e.preventDefault();
         activatePrivacyBlur();
-        alert('Bawal ang pag-print, pag-save, o pag-screenshot base sa patakaran ng School Head. View-only lamang ito.');
+        alert('Printing, saving, and screenshots are disabled for this Claim Stub. View-only access only.');
         setTimeout(deactivatePrivacyBlur, 600);
       }
     });

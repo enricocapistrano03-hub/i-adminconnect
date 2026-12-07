@@ -243,12 +243,12 @@ function renderTrackerContent(req) {
     ${req.pickupDate ? `
       <div style="margin-top: 15px; padding: 14px 18px; background: linear-gradient(135deg, #eff6ff 0%, #e0e7ff 100%); border: 2px solid #3b82f6; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.1);">
         <div>
-          <div style="font-size: 0.76rem; font-weight: 800; text-transform: uppercase; color: #2563eb; letter-spacing: 0.5px;">📅 Scheduled Pickup Date (Petsa ng Pagkuha):</div>
+          <div style="font-size: 0.76rem; font-weight: 800; text-transform: uppercase; color: #2563eb; letter-spacing: 0.5px;">📅 Scheduled Pickup Date:</div>
           <div style="font-size: 1.15rem; font-weight: 900; color: #1e3a8a; margin-top: 2px;">
             ${req.pickupDate} <span style="font-size: 0.88rem; font-weight: 600; color: #3b82f6;">(${req.pickupDay || ''})</span>
           </div>
           <div style="font-size: 0.8rem; color: #1e40af; margin-top: 3px;">
-            📍 Office of the Registrar &bull; Campus Hours (7:00 AM &ndash; 4:00 PM) &bull; Ipakita ang SF10/Form 137 Claim Stub sa pag-claim
+            📍 Office of the Registrar &bull; Campus Hours (7:00 AM &ndash; 4:00 PM) &bull; Present your SF10/Form 137 Claim Stub upon claiming
           </div>
           <div style="font-size: 0.78rem; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 6px 10px; margin-top: 6px; font-weight: 600; line-height: 1.4;">
             <strong>Note: PLEASE OBSERVE PROPER DRESS CODE</strong><br>
@@ -314,7 +314,7 @@ function renderTrackerContent(req) {
 }
 
 function acknowledgeReceipt(trackingId) {
-  if (!confirm('Natanggap mo na ba ang iyong dokumento? I-click ang OK para tapusin at i-mark as received ang request na ito.')) {
+  if (!confirm('Have you received your document? Click OK to complete and mark this request as received.')) {
     return;
   }
 

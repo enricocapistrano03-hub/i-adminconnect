@@ -630,7 +630,7 @@ if ($is_staff && isset($_GET['export']) && $_GET['export'] === 'word') {
           🖨️ Print Office Copy
         </button>
         <?php if (!empty($req['edited_document_html'])): ?>
-          <form method="POST" style="display: inline;" onsubmit="return confirm('I-reset ang draft pabalik sa orihinal na auto-generated template?');">
+          <form method="POST" style="display: inline;" onsubmit="return confirm('Reset this draft back to the original auto-generated template?');">
             <input type="hidden" name="ref" value="<?= htmlspecialchars($req['tracking_number']) ?>">
             <input type="hidden" name="doc_action" value="reset_draft">
             <button type="submit" class="btn btn-reset">🔄 Reset</button>
@@ -651,18 +651,18 @@ if ($is_staff && isset($_GET['export']) && $_GET['export'] === 'word') {
   <?php if ($is_staff): ?>
     <?php if ($with_comp_notice): ?>
       <div class="alert-box alert-warning">
-        ⚠️ <strong>Note for Admin (With Compensation Requested):</strong> Pinili ng guro ang <em>With Compensation</em>. Dahil ang detalyadong compensation breakdown ay kinukuha mula sa HR records, maaaring i-click at i-edit direkta ang text sa ibaba upang ilagay ang opisyal na salary breakdown kapag nakuha na mula sa HR.
+        ⚠️ <strong>Note for Admin (With Compensation Requested):</strong> The teacher selected <em>With Compensation</em>. Because the detailed compensation breakdown comes from HR records, you can click and edit the text below directly to enter the official salary breakdown once received from HR.
       </div>
     <?php endif; ?>
     <div class="alert-box" style="background: #eff6ff; border: 1.5px solid #93c5fd; color: #1e40af; font-size: 0.84rem;">
-      ✏️ <strong>Staff In-Line Editor Active:</strong> Pwedeng i-click nang direkta ang kahit anong pangungusap, pangalan, petsa, o table sa papel sa ibaba para baguhin o itama kung may typo ang requester, pagkatapos ay pindutin ang <strong>"💾 Save Draft Changes"</strong>.
+      ✏️ <strong>Staff In-Line Editor Active:</strong> Click any text, name, date, or table cell below to edit or fix typos, then click <strong>"💾 Save Draft Changes"</strong>.
     </div>
   <?php else: ?>
     <div class="alert-box alert-delimitation">
       <span style="font-size: 1.6rem; line-height: 1;">🔒</span>
       <div style="font-size: 0.86rem; line-height: 1.5;">
-        <strong>Digital Verification Preview Only (School Head Delimitation Policy):</strong><br>
-        Pakisuri kung tama ang spelling ng inyong pangalan, seksyon/posisyon, at iba pang detalye. <strong>Ipinagbabawal ang pag-print o pag-download ng opisyal na dokumentong ito.</strong> Upang makuha ang opisyal na hard copy na may dry seal at basang pirma, mangyaring magtungo sa opisina.
+        <strong>Digital Verification Preview Only:</strong><br>
+        Please check the spelling of your name, section/position, and other details. <strong>Printing or downloading this digital draft is not allowed.</strong> To claim the official hard copy with a dry seal and signature, please visit the office.
       </div>
     </div>
   <?php endif; ?>
@@ -683,7 +683,7 @@ if ($is_staff && isset($_GET['export']) && $_GET['export'] === 'word') {
         <div style="font-size: 3rem; margin-bottom: 12px;">🔒</div>
         <h2 style="margin: 0 0 8px 0;">View Protected (Anti-Screenshot &amp; Anti-Print Mode)</h2>
         <p style="max-width: 480px; margin: 0 auto 18px auto; color: #cbd5e1; line-height: 1.5;">
-          Naka-blur o nakatago ang dokumento habang wala sa aktibong window upang maiwasan ang screen capture. I-click pabalik ang pahinang ito upang makita ang inyong draft.
+          This document is blurred or hidden while outside the active window to help prevent screen capture. Click back on this page to view your draft.
         </p>
       </div>
     </div>
@@ -784,9 +784,9 @@ if ($is_staff && isset($_GET['export']) && $_GET['export'] === 'word') {
       if (e.key === 'PrintScreen' || e.keyCode === 44) {
         activatePrivacyBlur();
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText('Screenshot disabled per TagSci School Head Policy.').catch(() => {});
+          navigator.clipboard.writeText('Screenshots are disabled for this view-only preview.').catch(() => {});
         }
-        alert('Bawal ang pag-screenshot o pag-print ng dokumento base sa patakaran ng School Head. View-only lamang ito; kunin ang hard copy sa opisina.');
+        alert('Screenshots and printing are disabled for this document. This preview is view-only; please claim the official hard copy at the office.');
         deactivatePrivacyBlur();
       }
     });
@@ -802,7 +802,7 @@ if ($is_staff && isset($_GET['export']) && $_GET['export'] === 'word') {
       ) {
         e.preventDefault();
         activatePrivacyBlur();
-        alert('Bawal ang pag-print, pag-save, o pag-screenshot ng dokumentong ito base sa patakaran ng School Head. View-only lamang ito.');
+        alert('Printing, saving, and screenshots are disabled for this document. View-only access only.');
         setTimeout(deactivatePrivacyBlur, 600);
       }
     });

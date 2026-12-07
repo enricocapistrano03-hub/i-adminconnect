@@ -106,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'set_pickup_date') {
         $pickup_date_input = trim($_POST['pickup_date'] ?? '');
         if (empty($pickup_date_input) || !strtotime($pickup_date_input)) {
-            $error_alert = "Mangyaring pumili ng wastong petsa sa kalendaryo para sa pickup schedule.";
+            $error_alert = "Please select a valid date from the calendar for the pickup schedule.";
         } else {
             $pickup_date_val = date('Y-m-d', strtotime($pickup_date_input));
             $formatted_pickup = date('F j, Y (l)', strtotime($pickup_date_input));
@@ -141,7 +141,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } catch (Exception $me) {}
             }
 
-            $alert_msg = "📅 <strong>Pickup Schedule Successfully Updated!</strong> Nai-set ang petsa sa <strong>{$formatted_pickup}</strong>. Naabisuhan na ang mag-aaral sa portal at via email.{$mail_info}";
+            $alert_msg = "📅 <strong>Pickup Schedule Updated!</strong> The pickup date is set to <strong>{$formatted_pickup}</strong>. The student has been notified via the portal and email.{$mail_info}";
         }
 
     } elseif ($action === 'approve') {
@@ -363,12 +363,12 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
               GUIDANCE DISCIPLINARY HOLD &mdash; GOOD MORAL CERTIFICATE BLOCKED
             </div>
             <p style="margin: 4px 0 6px 0; font-size: 0.88rem; color: #be123c; line-height: 1.5;">
-              May aktibong tala sa Guidance and Counseling Office ang estudyanteng ito: 
+              This student has an active record with the Guidance and Counseling Office: 
               <strong style="color: #881337; background: #ffe4e6; padding: 2px 7px; border-radius: 4px;"><?= htmlspecialchars($req_guidance_hold['case_title']) ?></strong>
-              (Iniulat noong: <?= date('F j, Y', strtotime($req_guidance_hold['date_reported'])) ?>).
+              (Reported on: <?= date('F j, Y', strtotime($req_guidance_hold['date_reported'])) ?>).
             </p>
             <div style="font-size: 0.82rem; color: #9f1239; line-height: 1.45;">
-              🔒 <strong>Patakaran sa Releasing:</strong> Bawal munang i-approve o i-release ang Good Moral Certificate. Kinakailangan munang makipag-ugnayan ng mag-aaral sa <strong>Guidance Office</strong> upang ma-settle ang kaso at mabigyan ng opisyal na clearance.
+              🔒 <strong>Releasing Policy:</strong> This Good Moral Certificate cannot be approved or released yet. The student must coordinate with the <strong>Guidance Office</strong> first to settle the matter and obtain official clearance.
             </div>
           </div>
         </div>
@@ -495,7 +495,7 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
           <div>
             <h3 style="margin: 0; font-size: 1.05rem; font-weight: 800; color: #166534;"><?= $doc_title_display ?> Student Details</h3>
             <p style="margin: 2px 0 0 0; font-size: 0.82rem; color: #15803d;">
-              Opisyal na impormasyon ng mag-aaral para sa paghahanda at pag-verify ng <?= $doc_title_display ?>:
+              Official student details needed to prepare and verify the <?= $doc_title_display ?>:
             </p>
           </div>
         </div>
@@ -565,7 +565,7 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
           <div>
             <h3 style="margin: 0; font-size: 1.08rem; font-weight: 800; color: #1e40af;">Form 137 Pickup Scheduling &amp; Official Claim Slip</h3>
             <p style="margin: 2px 0 0 0; font-size: 0.82rem; color: #2563eb;">
-              Itakda sa kalendaryo kung kailan maaaring kunin ng mag-aaral ang Form 137 sa Registrar's Office.
+              Choose the calendar date when the student can claim Form 137 at the Registrar's Office.
             </p>
           </div>
         </div>
@@ -604,7 +604,7 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
         <div style="background: #fffbeb; border: 1.5px dashed #f59e0b; border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; color: #92400e; font-size: 0.88rem; display: flex; align-items: center; gap: 10px;">
           <span style="font-size: 1.3rem;">⏳</span>
           <div>
-            <strong>Wala pang naka-set na Pickup Date.</strong> Piliin sa ibaba ang petsa sa kalendaryo kung kailan maaaring magsadya ang mag-aaral sa Registrar's Office.
+            <strong>No Pickup Date Set Yet.</strong> Please select a calendar date below when the student can visit the Registrar's Office.
           </div>
         </div>
       <?php endif; ?>
@@ -614,7 +614,7 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
         <input type="hidden" name="action" value="set_pickup_date">
         <div style="flex-grow: 1; min-width: 220px;">
           <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #1e3a8a; margin-bottom: 4px;">
-            <?= empty($req['pickup_date']) ? '📅 Pumili ng Petsa sa Kalendaryo (Set Pickup Date)' : '🔄 Baguhin ang Petsa sa Kalendaryo (Reschedule)' ?> <span style="color: #ef4444;">*</span>
+            <?= empty($req['pickup_date']) ? '📅 Select Calendar Date (Set Pickup Date)' : '🔄 Change Calendar Date (Reschedule)' ?> <span style="color: #ef4444;">*</span>
           </label>
           <input 
             type="date" 
@@ -631,7 +631,7 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
         </div>
         <div style="align-self: flex-end;">
           <button type="submit" class="btn-primary-cta" style="background: #2563eb; padding: 9px 22px; font-size: 0.88rem; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);">
-            <span>📅</span> <span><?= empty($req['pickup_date']) ? 'I-save ang Schedule' : 'I-update ang Schedule' ?></span>
+            <span>📅</span> <span><?= empty($req['pickup_date']) ? 'Save Schedule' : 'Update Schedule' ?></span>
           </button>
         </div>
       </form>
@@ -647,7 +647,7 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
           <div>
             <h3 style="margin: 0; font-size: 1.05rem; font-weight: 800; color: #166534;">3-Year Performance Ratings Verification (IPCRF Points)</h3>
             <p style="margin: 2px 0 0 0; font-size: 0.82rem; color: #15803d;">
-              Ipinasang rating points ng guro para sa Certificate of Rating:
+              Submitted teacher rating points for Certificate of Rating:
             </p>
           </div>
         </div>
@@ -664,8 +664,8 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
       <!-- Admin Action Instructions -->
       <div style="background: #ffffff; border: 1px solid #fed7aa; border-left: 4px solid #ea580c; border-radius: 8px; padding: 10px 14px; font-size: 0.83rem; color: #7c2d12; line-height: 1.5;">
         <strong>🔍 Administrator Action Guide:</strong><br>
-        • <strong>Kung TAMA ang points:</strong> I-click ang <strong>"Mark Ready for Release"</strong>.<br>
-        • <strong>Kung MALI ang points:</strong> I-click ang <strong>"Reject"</strong> at ilagay ang dahilan. I-note na kailangan makipag-coordinate sa kanilang <em>Subject or Head Coordinator</em> para sa kanilang final rating bago mag-request muli.
+        • <strong>If the points are CORRECT:</strong> Click <strong>"Mark Ready for Release"</strong>.<br>
+        • <strong>If the points are INCORRECT:</strong> Click <strong>"Reject"</strong> and state the reason. Note that the teacher must coordinate with their <em>Subject or Head Coordinator</em> to confirm their final rating before submitting a new request.
       </div>
     </div>
   <?php endif; ?>
@@ -709,7 +709,7 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
       </div>
     <?php else: ?>
       <?php if ($is_good_moral && $req_guidance_hold): ?>
-        <button type="button" class="btn-primary-cta" style="background: #94a3b8; cursor: not-allowed; opacity: 0.8; font-size: 0.92rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;" disabled title="Blocked: May active disciplinary hold ang estudyante sa Guidance Office.">
+        <button type="button" class="btn-primary-cta" style="background: #94a3b8; cursor: not-allowed; opacity: 0.8; font-size: 0.92rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;" disabled title="Blocked: This student has an active disciplinary hold with the Guidance Office.">
           🔒 Blocked by Guidance Hold
         </button>
       <?php elseif ($req['status'] === 'Ready for Release'): ?>
@@ -761,19 +761,19 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
 
     <!-- Instructions / Guide Note -->
     <div style="background: #fff7ed; border: 1.5px solid #fed7aa; border-radius: 12px; padding: 12px 16px; margin-bottom: 18px; font-size: 0.85rem; color: #9a3412; line-height: 1.45;">
-      Ibabalik ang request sa <strong><?= strtolower($req['requester_role']) ?></strong> kalakip ang inyong ibibigay na dahilan o tagubilin upang makapag-upload o makapag-ayos siya ng mga kailangang dokumento gamit ang kanyang portal.
+      The request will be returned to the <strong><?= strtolower($req['requester_role']) ?></strong> along with your reason or instructions so they can upload or fix the required documents through their portal.
     </div>
 
     <!-- Reason / Note Field -->
     <div style="margin-bottom: 18px;">
       <label class="form-label" style="font-size: 0.85rem; font-weight: 700; color: #334155; margin-bottom: 6px; display: block;">
-        Dahilan / Remarks para sa Requester <span style="color: #ef4444;">*</span>
+        Reason / Remarks for Requester <span style="color: #ef4444;">*</span>
       </label>
-      <textarea id="modal_remarks_input" class="form-control" rows="3" placeholder="Ilagay ang dahilan o tagubilin kung bakit ibinabalik ang request..." style="width: 100%; border-radius: 10px; font-size: 0.88rem; padding: 10px 12px; box-sizing: border-box; resize: vertical; border: 1.5px solid #cbd5e1; line-height: 1.45;"></textarea>
+      <textarea id="modal_remarks_input" class="form-control" rows="3" placeholder="Enter the reason or instructions for returning this request..." style="width: 100%; border-radius: 10px; font-size: 0.88rem; padding: 10px 12px; box-sizing: border-box; resize: vertical; border: 1.5px solid #cbd5e1; line-height: 1.45;"></textarea>
 
       <!-- Quick Note Suggestion Chips -->
       <div id="quick-presets-wrapper" style="margin-top: 8px;">
-        <div style="font-size: 0.74rem; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 5px;">Mabilisang Piliin (Quick Presets):</div>
+        <div style="font-size: 0.74rem; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 5px;">Quick Presets:</div>
         <div id="quick-chips-container" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
       </div>
     </div>
@@ -827,7 +827,7 @@ if (isTeacher) {
   // Admin (Teacher requests)
   if (isCR) {
     revisionPresets = [
-      "Rating Discrepancy: Mali ang ipinasang 3-year rating points. Mangyaring makipag-ugnayan sa inyong Subject o Head Coordinator para makuha ang inyong official final rating bago mag-request muli."
+      "Rating Discrepancy: The submitted 3-year rating points do not match our records. Please coordinate with your Subject or Head Coordinator to get your official final rating before submitting a new request."
     ];
   } else {
     revisionPresets = [];

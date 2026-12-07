@@ -582,9 +582,9 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
   <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; background: #f8fafc; padding: 10px 14px; border-radius: 10px; border: 1px solid #e2e8f0;">
     <div style="font-size: 0.83rem; color: #475569;">
       <?php if ($can_edit_grades): ?>
-        💡 <strong>Mabilisang Pag-edit:</strong> Pindutin ang <strong>✏️ Edit All Grades</strong> sa tabi ng estudyante para sabay-sabay na ma-edit ang lahat ng subjects at Term 1&ndash;3 grades sa iisang screen.
+        💡 <strong>Quick Edit:</strong> Click <strong>✏️ Edit All Grades</strong> next to a student to edit all subjects and Term 1&ndash;3 grades on one screen.
       <?php else: ?>
-        🖨️ <strong>View &amp; Print Records:</strong> Pindutin ang <strong>📜 View &amp; Print Report</strong> sa tabi ng estudyante upang tingnan at i-print sa A4 ang opisyal na <em>Learner's Performance Report</em>.
+        🖨️ <strong>View &amp; Print Records:</strong> Click <strong>📜 View &amp; Print Report</strong> next to a student to view and print their official A4 <em>Learner's Performance Report</em>.
       <?php endif; ?>
     </div>
     <div style="display: inline-flex; gap: 6px; background: #e2e8f0; padding: 3px; border-radius: 8px;">
@@ -830,7 +830,7 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
 
     <div style="background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 12px; padding: 18px; margin-bottom: 20px; text-align: center;">
       <div style="font-size: 0.84rem; color: #475569; margin-bottom: 10px;">
-        💡 Kailangan ng bagong TagSci Term 1&ndash;3 CSV template?
+        💡 Need a fresh TagSci Term 1&ndash;3 CSV template?
       </div>
       <a href="download_grade_template.php" style="display: inline-flex; align-items: center; gap: 6px; background: #ffffff; color: #0284c7; border: 1.5px solid #0284c7; padding: 8px 16px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; text-decoration: none;">
         📥 Download Official CSV Template (.csv)
@@ -850,7 +850,7 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
         <div>
           <label style="display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 6px; color: #334155;">Default School Year</label>
           <input type="text" name="fallback_school_year" value="2026-2027" class="form-control" placeholder="2026-2027">
-          <small style="color: #64748b; font-size: 0.74rem;">Gagamitin kung walang SY column sa CSV</small>
+          <small style="color: #64748b; font-size: 0.74rem;">Used if the CSV file has no School Year column</small>
         </div>
         <div>
           <label style="display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 6px; color: #334155;">Default Academic Period</label>
@@ -859,7 +859,7 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
             <option value="1st Semester">1st Semester</option>
             <option value="2nd Semester">2nd Semester</option>
           </select>
-          <small style="color: #64748b; font-size: 0.74rem;">Gagamitin kung walang Sem/Term column sa CSV</small>
+          <small style="color: #64748b; font-size: 0.74rem;">Used if the CSV file has no Semester/Term column</small>
         </div>
       </div>
 
@@ -879,16 +879,16 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 12px;">
       <div>
         <h2 id="editorModalTitle" style="margin: 0; font-size: 1.25rem; color: #0f172a;">Encode / Edit Student Grades (All Subjects)</h2>
-        <div style="font-size: 0.8rem; color: #64748b; margin-top: 2px;">Pwedeng i-edit sabay-sabay ang lahat ng subjects, Core/Elective category, at Term 1&ndash;3 grades sa iisang screen.</div>
+        <div style="font-size: 0.8rem; color: #64748b; margin-top: 2px;">Edit all subjects, Core/Elective categories, and Term 1&ndash;3 grades together on one screen.</div>
       </div>
       <button type="button" onclick="closeStudentReportModal()" style="background: none; border: none; font-size: 1.6rem; color: #64748b; cursor: pointer;">&times;</button>
     </div>
 
     <!-- Quick Student Lookup Auto-fill -->
     <div id="quickStudentPickerRow" style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px;">
-      <label style="display: block; font-weight: 700; font-size: 0.8rem; color: #166534; margin-bottom: 5px;">⚡ Quick Auto-Fill mula sa Registered Students:</label>
+      <label style="display: block; font-weight: 700; font-size: 0.8rem; color: #166534; margin-bottom: 5px;">⚡ Quick Auto-Fill from Registered Students:</label>
       <select id="studentPicker" class="form-control" style="background: white;" onchange="autoFillStudent(this)">
-        <option value="">-- Piliin ang estudyante para mag-auto fill --</option>
+        <option value="">-- Select a student to auto-fill --</option>
         <?php foreach ($reg_students as $st): ?>
           <option value="<?= htmlspecialchars($st['id_number']) ?>"
                   data-name="<?= htmlspecialchars($st['full_name']) ?>"
@@ -1004,7 +1004,7 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
 
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <div style="font-size: 0.76rem; color: #64748b;">
-          ℹ️ Awtomatikong makikita ang <strong>Final Grade</strong> at <strong>Remarks</strong> kapag napunan na ang Term 1, 2, at 3.
+          ℹ️ <strong>Final Grade</strong> and <strong>Remarks</strong> are automatically calculated once Term 1, 2, and 3 are all filled.
         </div>
         <div style="display: flex; gap: 10px;">
           <button type="button" onclick="closeStudentReportModal()" class="btn-primary-cta" style="background: #e2e8f0; color: #475569;">Cancel</button>
@@ -1256,14 +1256,14 @@ function fillMissingTagSciSubjects() {
     }
   });
   if (added === 0) {
-    alert('Kumpleto na ang lahat ng 8 official TagSci subjects sa listahan!');
+    alert('All 8 official TagSci subjects are already in the list.');
   }
 }
 
 function resetToOfficialSubjects() {
   const tbody = document.getElementById('editorSubjectsBody');
   const existingRows = tbody.querySelectorAll('tr');
-  if (existingRows.length > 0 && !confirm('Palitan ang mga subjects ng official 8 TagSci Core & Elective subjects? (Ire-retain ang Term grades kung magkapareho ang subject name)')) {
+  if (existingRows.length > 0 && !confirm('Replace the current subjects with the official 8 TagSci Core & Elective subjects? (Matching subject grades will be kept.)')) {
     return;
   }
   const byName = {};

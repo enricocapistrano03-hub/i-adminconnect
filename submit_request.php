@@ -290,7 +290,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($gmc_status === 'Graduated' && empty($gmc_year)) {
             $error_msg = 'Please specify your Year Graduated / Batch since you indicated you have graduated.';
         } elseif ($doc_code === 'GMC' && $gmc_status === 'Graduated' && empty($gmc_grad_date)) {
-            $error_msg = 'Pakipili po ang eksaktong Petsa ng Pagtatapos (Graduation Date) dahil pinili ninyo ang Graduated / Alumnus status.';
+            $error_msg = 'Please select your exact Graduation Date since you selected the Graduated / Alumnus status.';
         } elseif (!empty($gmc_year) && !preg_match('/^[0-9]{4}$/', $gmc_year)) {
             // Panel Feedback: Reject inputs like '2026a' with clear error
             $error_msg = 'Invalid Year format for ' . $doc_title_label . ' ("' . htmlspecialchars($gmc_year) . '"). Please enter a valid 4-digit numeric year (e.g. 2024, 2026). Letters and special characters are strictly not allowed.';
@@ -414,7 +414,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // Enforce strictly required attachment for Form 137 / SF10
         if ($doc_code === 'F137' && (empty($uploaded_files_list) || empty($uploaded_file_name))) {
-            $error_msg = 'Kailangang mag-attach ng supporting document para sa Form 137 / SF10 (hal. Request Letter mula sa bagong paaralan o Valid ID). Hindi makakapag-proceed ang inyong request kapag walang kalakip na dokumento.';
+            $error_msg = 'Please attach a supporting document for Form 137 / SF10 (for example, a Request Letter from your new school or a Valid ID). Your request cannot proceed without an attached document.';
         }
 
         if (empty($error_msg)) {
@@ -715,7 +715,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           <span style="font-size: 1.3rem;">⭐</span>
           <div>
             <h4 style="margin: 0; color: #166534; font-size: 0.98rem; font-weight: 800;">IPCRF Performance Ratings (2 or 3 School Years) <span style="color: #ef4444;">*</span></h4>
-            <small style="color: #15803d; font-size: 0.8rem;">Ilagay ang inyong official numerical rating (hanggang 3 decimal places, hal. 4.465). Pumili kung 3 Years o 2 Years.</small>
+            <small style="color: #15803d; font-size: 0.8rem;">Enter your official numerical rating (up to 3 decimal places, e.g., 4.465). Choose either 3 Years or 2 Years.</small>
           </div>
         </div>
         <div id="rating-avg-badge" style="background: #166534; color: #ffffff; padding: 4px 12px; border-radius: 20px; font-weight: 700; font-size: 0.82rem; display: none;">
@@ -793,7 +793,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       </div>
 
       <div style="margin-top: 10px; font-size: 0.8rem; color: #166534; display: flex; align-items: flex-start; gap: 6px; line-height: 1.45;">
-        <span>ℹ️</span> <em>Paalala: I-ve-verify ng Administrator ang inyong ratings sa official records. Kapag may discrepancy, mare-reject ito for revision upang makipag-coordinate kayo sa inyong Subject/Head Coordinator bago mag-request muli.</em>
+        <span>ℹ️</span> <em>Note: The Administrator will verify your ratings against official records. If there is a discrepancy, the request will be returned for revision so you can coordinate with your Subject or Head Coordinator before submitting again.</em>
       </div>
     </div>
 
@@ -823,7 +823,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <span>📋</span> <span id="faculty-emp-fields-title">Employee Information</span> <span style="font-size: 0.75rem; font-weight: 700; color: #15803d; background: #dcfce7; padding: 2px 8px; border-radius: 6px;">Required by Admin</span>
       </div>
       <p id="faculty-emp-fields-desc" style="font-size: 0.82rem; color: #166534; margin: 0 0 14px 0; line-height: 1.45;">
-        Kinakailangan ang mga impormasyong ito upang ma-verify at ma-generate ang inyong official employment records:
+        These details are needed to verify and prepare your official employment records:
       </p>
 
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
@@ -879,7 +879,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             style="background: #ffffff;"
             onchange="autoSuggestSalaryGrade(this.value)"
           >
-            <option value="">-- Piliin ang DepEd Position --</option>
+            <option value="">-- Select DepEd Position --</option>
             <optgroup label="DepEd Teaching Positions (JHS & SHS)">
               <option value="Teacher I">Teacher I</option>
               <option value="Teacher II">Teacher II</option>
@@ -932,7 +932,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             class="form-control" 
             style="background: #ffffff;"
           >
-            <option value="">-- Piliin ang Salary Grade --</option>
+            <option value="">-- Select Salary Grade --</option>
             <option value="SG 6">SG 6</option>
             <option value="SG 8">SG 8</option>
             <option value="SG 9">SG 9</option>
@@ -964,7 +964,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             class="form-control" 
             style="background: #ffffff;"
           >
-            <option value="">-- Piliin ang Step --</option>
+            <option value="">-- Select Step --</option>
             <option value="Step 1">Step 1</option>
             <option value="Step 2">Step 2</option>
             <option value="Step 3">Step 3</option>
@@ -1056,7 +1056,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <span>📁</span> Form 137 / SF10 Student Information <span style="font-size: 0.75rem; font-weight: 700; color: #15803d; background: #dcfce7; padding: 2px 8px; border-radius: 6px;">Required by Registrar</span>
       </div>
       <p style="font-size: 0.82rem; color: #166534; margin: 0 0 14px 0; line-height: 1.45;">
-        Kinakailangan ng Registrar ang mga impormasyong ito upang mabilis at tumpak na mahanap ang inyong permanent student record sa school archives:
+        The Registrar needs these details to locate your permanent student record in the school archives quickly and accurately:
       </p>
 
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
@@ -1084,7 +1084,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             class="form-control" 
             style="background: #ffffff;"
           >
-            <option value="">-- Piliin ang Taon / SY Attended --</option>
+            <option value="">-- Select Year / SY Attended --</option>
             <?php for ($y = 2026; $y >= 2004; $y--): ?>
               <option value="<?= $y ?>"><?= $y ?> (SY <?= ($y - 1) . '-' . $y ?>)</option>
             <?php endfor; ?>
@@ -1134,7 +1134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
               placeholder="e.g. University of Eastern Philippines - Catarman Campus, Northern Samar"
               style="background: #f8fafc; font-size: 0.9rem;"
             />
-            <small style="color: #64748b; font-size: 0.74rem; display: block; margin-top: 3px;">Pakilagay ang buong opisyal na pangalan ng school kasama ang campus/branch kung wala sa Top 100 list.</small>
+            <small style="color: #64748b; font-size: 0.74rem; display: block; margin-top: 3px;">Please enter the full official name of the school along with its campus or branch if it is not in the Top 100 list.</small>
           </div>
         </div>
       </div>
@@ -1156,12 +1156,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 CLEARANCE HOLD: PENDING DISCIPLINARY RECORD WITH GUIDANCE OFFICE
               </div>
               <p style="margin: 0 0 8px 0; color: #b91c1c; font-size: 0.85rem; line-height: 1.45;">
-                Ipinapakita sa opisyal na talaan ng Guidance and Counseling Office na mayroon kayong <strong>Pending Disciplinary Case</strong>: 
+                Official records from the Guidance and Counseling Office show that you have a <strong>Pending Disciplinary Case</strong>: 
                 <span style="background: #fee2e2; padding: 2px 6px; border-radius: 4px; font-weight: 700; color: #7f1d1d;"><?= htmlspecialchars($guidance_hold_record['case_title']) ?></span> 
-                (Iniulat noong: <?= date('F j, Y', strtotime($guidance_hold_record['date_reported'])) ?>).
+                (Reported on: <?= date('F j, Y', strtotime($guidance_hold_record['date_reported'])) ?>).
               </p>
               <div style="background: #ffffff; border: 1px solid #fecaca; border-radius: 6px; padding: 10px 14px; font-size: 0.82rem; color: #7f1d1d; line-height: 1.45;">
-                🔒 <strong>Patakaran sa Good Moral Certificate:</strong> Hindi po maaaring magsumite o magpalabas ng Good Moral Certificate habang may aktibong hold. Mangyaring magsadya sa <strong>Guidance and Counseling Office</strong> upang makipag-ugnayan at ma-settle ang inyong clearance bago muling magsumite.
+                🔒 <strong>Good Moral Certificate Policy:</strong> You cannot submit or receive a Good Moral Certificate while an active hold is in place. Please visit the <strong>Guidance and Counseling Office</strong> to coordinate and clear your record before submitting again.
               </div>
             </div>
           </div>
@@ -1173,7 +1173,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div style="grid-column: 1 / -1; display: grid; grid-template-columns: 2fr 1fr; gap: 14px;">
           <div>
             <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">
-              Full Name (Pangalan ng Mag-aaral) <span style="color: #ef4444;">*</span>
+              Full Name <span style="color: #ef4444;">*</span>
             </label>
             <input 
               type="text" 
@@ -1185,17 +1185,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
               oninput="validateNameOnly(this, 'Student Full Name')"
               style="background: #ffffff;"
             />
-            <small style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 3px;">Siguraduhing tama ang spelling ng inyong buong opisyal na pangalan. Titik (letters) lamang ang tinatanggap.</small>
+            <small style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 3px;">Please check the spelling of your full official name. Letters only.</small>
           </div>
           <div>
             <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">
-              Sex (Kasarian) <span style="color: #ef4444;">*</span>
+              Sex <span style="color: #ef4444;">*</span>
             </label>
             <select name="gmc_sex" id="gmc_sex" class="form-control" style="background: #ffffff;">
               <option value="Male">Male (his)</option>
               <option value="Female">Female (her)</option>
             </select>
-            <small style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 3px;">Gagamitin para sa opisyal na panghalip (his/her) sa Good Moral Certificate.</small>
+            <small style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 3px;">Used for the official pronoun (his/her) on your Good Moral Certificate.</small>
           </div>
         </div>
 
@@ -1212,7 +1212,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             placeholder="e.g., Grade 12 - STEM 1 / Grade 12 - ABM / Grade 10 - Einstein"
             style="background: #ffffff;"
           />
-          <small style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 3px;">Ilagay ang inyong Section at Strand (e.g. STEM, ABM, GAS, HUMSS, TVL).</small>
+          <small style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 3px;">Enter your Section and Strand (e.g., STEM, ABM, GAS, HUMSS, TVL).</small>
         </div>
 
         <!-- Student Status (Currently Enrolled vs Graduated) -->
@@ -1227,16 +1227,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             onchange="updateGmcGradStatus()"
             style="background: #ffffff;"
           >
-            <option value="Currently Enrolled">Currently Enrolled (Kasalukuyang Nag-aaral)</option>
-            <option value="Graduated">Graduated / Alumnus (Naka-graduate na)</option>
+            <option value="Currently Enrolled">Currently Enrolled</option>
+            <option value="Graduated">Graduated / Alumnus</option>
           </select>
-          <small style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 3px;">Pumili kung kasalukuyang mag-aaral o nagtapos na.</small>
+          <small style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 3px;">Select whether you are currently enrolled or already graduated.</small>
         </div>
 
         <!-- Year Graduated (Required only if Graduated, optional if Currently Enrolled) -->
         <div>
           <label id="gmc_year_label" class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">
-            Year Graduated <span id="gmc_year_req_badge" style="font-weight: normal; color: #64748b;">(Optional kung Currently Enrolled)</span>
+            Year Graduated <span id="gmc_year_req_badge" style="font-weight: normal; color: #64748b;">(Optional if Currently Enrolled)</span>
           </label>
           <select 
             name="gmc_year_graduated" 
@@ -1244,18 +1244,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             class="form-control" 
             style="background: #ffffff;"
           >
-            <option value="">-- Iwanang Blangko kung Currently Enrolled o Pumili ng Taon --</option>
+            <option value="">-- Leave Blank if Currently Enrolled or Select Year --</option>
             <?php for ($y = 2026; $y >= 2004; $y--): ?>
               <option value="<?= $y ?>"><?= $y ?> (Batch / SY <?= ($y - 1) . '-' . $y ?>)</option>
             <?php endfor; ?>
           </select>
-          <small id="gmc_year_hint" style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 3px;">Kung hindi pa graduate, iwanang blangko. Piliin ang taon kung Alumnus / Graduated.</small>
+          <small id="gmc_year_hint" style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 3px;">Leave blank if not yet graduated. Select your graduation year if you are an Alumnus / Graduated.</small>
         </div>
 
         <!-- Exact Graduation Date (Shown & Required only if Graduated) -->
         <div id="gmc_grad_date_wrapper" style="display: none;">
           <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">
-            Exact Graduation Date (Petsa ng Pagtatapos) <span style="color: #ef4444;">*</span>
+            Exact Graduation Date <span style="color: #ef4444;">*</span>
           </label>
           <input 
             type="date" 
@@ -1264,7 +1264,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             class="form-control" 
             style="background: #ffffff;"
           />
-          <small style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 3px;">Piliin ang eksaktong petsa ng inyong graduation (hal. March 31, 2026).</small>
+          <small style="color: #15803d; font-size: 0.75rem; display: block; margin-top: 3px;">Select the exact date of your graduation (e.g., March 31, 2026).</small>
         </div>
 
         <!-- Target School / University or Purpose -->
@@ -1315,18 +1315,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <div class="form-group" id="attachment-form-group">
       <label class="form-label" id="attachment-label">
-        Attach Supporting Document(s) <span id="attachment-optional-badge" style="font-weight: normal; color: #64748b;">(Optional — Pwede mag-attach ng kahit ilan / Multiple Documents)</span>
+        Attach Supporting Document(s) <span id="attachment-optional-badge" style="font-weight: normal; color: #64748b;">(Optional — Multiple Documents Allowed)</span>
       </label>
       <div style="display: flex; align-items: center; gap: 12px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 14px; flex-wrap: wrap;">
         <label for="attachment" style="background: #e2e8f0; border: 1px solid #cbd5e1; padding: 8px 18px; border-radius: 6px; font-size: 0.85rem; font-weight: 700; cursor: pointer; color: #1e293b; display: inline-flex; align-items: center; gap: 6px;">
           📁 Choose Document(s)...
         </label>
         <input type="file" name="attachments[]" id="attachment" multiple style="display: none;" onchange="handleFilesSelected(this)" />
-        <span id="file-chosen-text" style="font-size: 0.9rem; color: #64748b;">No file selected (Optional). Pwede pumili ng higit sa isang dokumento.</span>
+        <span id="file-chosen-text" style="font-size: 0.9rem; color: #64748b;">No file selected (Optional). You can select multiple files.</span>
       </div>
       <div id="file-list-preview" style="display: none; margin-top: 10px; gap: 6px; flex-wrap: wrap;"></div>
       <small id="attachment-hint-text" style="color: #64748b; font-size: 0.78rem; display: block; margin-top: 6px;">
-        Uploading files is optional. Maaari kang mag-attach ng maraming dokumento sabay-sabay (hal. Valid ID, Formal Letter, SF10, Certificates). Allowed formats: PDF, JPG, PNG (hanggang 10MB bawat file).
+        Uploading files is optional. You may attach multiple documents at once (e.g., Valid ID, Formal Letter, SF10, Certificates). Allowed formats: PDF, JPG, PNG (up to 10MB per file).
       </small>
 
       <!-- Smart Guard Bar -->
@@ -1381,7 +1381,7 @@ function validateYearOnly(input, fieldName) {
   const filtered = original.replace(/[^0-9]/g, '');
   if (original !== filtered) {
     input.value = filtered;
-    showInputToastError(input, `Numbers only! Ang "${original}" ay may kasamang letters. 4-digit year lamang ang tinatanggap (hal. 2024, 2026).`);
+    showInputToastError(input, `Numbers only! "${original}" contains letters. Only a 4-digit year is allowed (e.g., 2024, 2026).`);
   } else {
     clearInputToastError(input);
   }
@@ -1395,7 +1395,7 @@ function validateNameOnly(input, fieldName) {
   const filtered = original.replace(/[^a-zA-Z\sñÑ.'-]/g, '');
   if (original !== filtered) {
     input.value = filtered;
-    showInputToastError(input, `Letters only! Bawal ang numbers o special symbols sa ${fieldName}.`);
+    showInputToastError(input, `Letters only! Numbers or special symbols are not allowed in ${fieldName}.`);
   } else {
     clearInputToastError(input);
   }
@@ -1473,13 +1473,13 @@ const docGuidance = {
     badge: 'Faculty Guide',
     badgeColor: '#1e40af',
     badgeBg: '#dbeafe',
-    text: '<strong>Certificate of Employment (COE):</strong> Piliin kung <strong>With Compensation Breakdown (Gross Monthly Salary)</strong> o <strong>Without Compensation</strong> sa form, at ilagay ang purpose o addressed institution (e.g., Bank loan, Visa application, GSIS).'
+    text: '<strong>Certificate of Employment (COE):</strong> Select <strong>With Compensation Breakdown (Gross Monthly Salary)</strong> or <strong>Without Compensation</strong> in the form, and specify your purpose or addressed institution (e.g., Bank loan, Visa application, GSIS).'
   },
   'LC': {
     badge: 'Faculty Guide',
     badgeColor: '#1e40af',
     badgeBg: '#dbeafe',
-    text: '<strong>Leave Credits:</strong> Ilagay sa <em>Purpose / Reason</em> ang <strong>For Update Service Credit / Absent</strong> o iba pang layunin, at ilagay ang inclusive calendar years sa <em>Additional Notes</em> kung may nais tukuyin.'
+    text: '<strong>Leave Credits:</strong> Enter <strong>For Update Service Credit / Absent</strong> or your specific purpose under <em>Purpose / Reason</em>, and add inclusive calendar years in <em>Additional Notes</em> if needed.'
   },
   'SR': {
     badge: 'Faculty Guide',
@@ -1491,7 +1491,7 @@ const docGuidance = {
     badge: 'Faculty Guide',
     badgeColor: '#1e40af',
     badgeBg: '#dbeafe',
-    text: '<strong>Certificate of Rating:</strong> Required na ilagay ang inyong numerical rating grade para sa 3 magkasunod na School Years sa lalabas na panel sa ibaba. Ibe-verify ito ng Administrator sa official school records bago i-release.'
+    text: '<strong>Certificate of Rating:</strong> Enter your numerical rating for the required School Years in the panel below. The Administrator will verify it against official school records before release.'
   },
 
   // Student Documents
@@ -1628,10 +1628,10 @@ function updateGmcGradStatus() {
 
   if (statusSelect.value === 'Graduated') {
     if (yearBadge) {
-      yearBadge.innerHTML = '<span style="color: #ef4444; font-weight: 800;">*</span> <span style="font-weight: 700; color: #166534; background: #dcfce7; padding: 1px 6px; border-radius: 4px; font-size: 0.72rem;">Required para sa Alumnus</span>';
+      yearBadge.innerHTML = '<span style="color: #ef4444; font-weight: 800;">*</span> <span style="font-weight: 700; color: #166534; background: #dcfce7; padding: 1px 6px; border-radius: 4px; font-size: 0.72rem;">Required for Alumnus</span>';
     }
     if (yearHint) {
-      yearHint.textContent = 'Pumili sa listahan ng taon ng inyong pagtatapos (hal. 2024 / Batch 2023).';
+      yearHint.textContent = 'Select your graduation year from the list (e.g., 2024 / Batch 2023).';
     }
     if (gradDateWrapper) gradDateWrapper.style.display = 'block';
     if (['GMC', 'COG', 'COE_ST'].includes(curCode)) {
@@ -1640,10 +1640,10 @@ function updateGmcGradStatus() {
     }
   } else {
     if (yearBadge) {
-      yearBadge.innerHTML = '(Optional kung Currently Enrolled)';
+      yearBadge.innerHTML = '(Optional if Currently Enrolled)';
     }
     if (yearHint) {
-      yearHint.textContent = 'Kung hindi pa graduate, iwanang blangko o piliin ang inaasahang taon.';
+      yearHint.textContent = 'Leave blank if not yet graduated, or select your expected year.';
     }
     if (gradDateWrapper) gradDateWrapper.style.display = 'none';
     yearInput.required = false;
@@ -1848,7 +1848,7 @@ function updateRequirements(select) {
           submitBtn.disabled = true;
           submitBtn.style.opacity = '0.5';
           submitBtn.style.cursor = 'not-allowed';
-          submitBtn.title = 'Naka-hold ang inyong Good Moral Certificate dahil sa pending Guidance record.';
+          submitBtn.title = 'Your Good Moral Certificate request is on hold due to a pending Guidance Office record.';
         }
       } else {
         if (holdBox) holdBox.style.display = 'none';
@@ -2005,13 +2005,13 @@ function updateRequirements(select) {
   // Toggle Form 137 specific attachment requirements vs other documents
   if (code === 'F137') {
     if (attOptionalBadge) {
-      attOptionalBadge.innerHTML = '<span style="color: #ef4444; font-weight: 800;">*</span> <span style="font-weight: 700; color: #b91c1c; background: #fee2e2; padding: 2px 8px; border-radius: 4px; font-size: 0.78rem;">Required — Mag-attach ng dokumento</span>';
+      attOptionalBadge.innerHTML = '<span style="color: #ef4444; font-weight: 800;">*</span> <span style="font-weight: 700; color: #b91c1c; background: #fee2e2; padding: 2px 8px; border-radius: 4px; font-size: 0.78rem;">Required — Attach a document</span>';
     }
     if (attChosen && selectedFiles.length === 0) {
-      attChosen.textContent = 'No file selected yet (Required). Paki-attach ang supporting document.';
+      attChosen.textContent = 'No file selected yet (Required). Please attach your supporting document.';
     }
     if (attHint) {
-      attHint.innerHTML = '<strong style="color: #b91c1c;">Required ang pag-attach ng supporting document para sa Form 137 / SF10:</strong> Mag-attach ng Formal Request Letter mula sa bagong paaralan, Valid School ID, o SF10 Request Form bago mag-submit.';
+      attHint.innerHTML = '<strong style="color: #b91c1c;">Supporting document required for Form 137 / SF10:</strong> Attach a Formal Request Letter from your new school, a Valid School ID, or an SF10 Request Form before submitting.';
     }
     if (guardText && selectedFiles.length === 0) {
       guardText.textContent = 'Smart Guard: Required. Please select at least one supporting document (PDF, JPG, PNG - Max 10MB each).';
@@ -2024,20 +2024,20 @@ function updateRequirements(select) {
   } else {
     // Revert to Optional for other documents
     if (attOptionalBadge) {
-      attOptionalBadge.innerHTML = '(Optional — Pwede mag-attach ng kahit ilan / Multiple Documents)';
+      attOptionalBadge.innerHTML = '(Optional — Multiple Documents Allowed)';
     }
     if (attChosen && selectedFiles.length === 0) {
-      attChosen.textContent = 'No file selected (Optional). Pwede pumili ng higit sa isang dokumento.';
+      attChosen.textContent = 'No file selected (Optional). You can select multiple files.';
     }
     if (attHint) {
       if (code === 'GMC') {
-        attHint.innerHTML = 'Uploading files is optional. Maaari kang mag-attach ng inyong <strong>Guidance Clearance Form</strong> o <strong>Valid School ID</strong> kung mayroon na kayo. Allowed formats: PDF, JPG, PNG (hanggang 10MB bawat file).';
+        attHint.innerHTML = 'Uploading files is optional. You may attach your <strong>Guidance Clearance Form</strong> or <strong>Valid School ID</strong> if available. Allowed formats: PDF, JPG, PNG (up to 10MB per file).';
       } else if (code === 'COG') {
-        attHint.innerHTML = 'Uploading files is optional. Maaari kang mag-attach ng inyong <strong>Previous Semester Grade Slip</strong> o <strong>Valid School ID</strong> kung mayroon na kayo. Allowed formats: PDF, JPG, PNG (hanggang 10MB bawat file).';
+        attHint.innerHTML = 'Uploading files is optional. You may attach your <strong>Previous Semester Grade Slip</strong> or <strong>Valid School ID</strong> if available. Allowed formats: PDF, JPG, PNG (up to 10MB per file).';
       } else if (code === 'COE_ST') {
-        attHint.innerHTML = 'Uploading files is optional. Maaari kang mag-attach ng inyong <strong>Registration Card (COR)</strong> o <strong>Valid School ID</strong> kung mayroon na kayo. Allowed formats: PDF, JPG, PNG (hanggang 10MB bawat file).';
+        attHint.innerHTML = 'Uploading files is optional. You may attach your <strong>Registration Card (COR)</strong> or <strong>Valid School ID</strong> if available. Allowed formats: PDF, JPG, PNG (up to 10MB per file).';
       } else {
-        attHint.innerHTML = 'Uploading files is optional. Maaari kang mag-attach ng maraming dokumento sabay-sabay (hal. Valid ID, Formal Letter, SF10, Certificates). Allowed formats: PDF, JPG, PNG (hanggang 10MB bawat file).';
+        attHint.innerHTML = 'Uploading files is optional. You may attach multiple documents at once (e.g., Valid ID, Formal Letter, SF10, Certificates). Allowed formats: PDF, JPG, PNG (up to 10MB per file).';
       }
     }
     if (guardText && selectedFiles.length === 0) {
@@ -2124,13 +2124,13 @@ function syncAndRenderFiles() {
     const docTypeSelect = document.getElementById('doc_type_id');
     const curCode = docTypeSelect ? docTypeSelect.options[docTypeSelect.selectedIndex]?.getAttribute('data-code') : '';
     if (curCode === 'F137') {
-      label.textContent = 'No file selected yet (Required). Paki-attach ang supporting document.';
+      label.textContent = 'No file selected yet (Required). Please attach your supporting document.';
       box.style.backgroundColor = '#fef3c7';
       box.style.borderColor = '#fde68a';
       box.style.color = '#92400e';
       text.textContent = 'Smart Guard: Required. Please select at least one supporting document (PDF, JPG, PNG - Max 10MB each).';
     } else {
-      label.textContent = 'No file selected (Optional). Pwede pumili ng higit sa isang dokumento.';
+      label.textContent = 'No file selected (Optional). You can select multiple files.';
       box.style.backgroundColor = '#d1fae5';
       box.style.borderColor = '#6ee7b7';
       box.style.color = '#065f46';
@@ -2161,7 +2161,7 @@ function syncAndRenderFiles() {
     fileListHtml += `
       <div style="display: inline-flex; align-items: center; gap: 8px; background: #ffffff; border: 1.5px solid #cbd5e1; padding: 5px 10px; border-radius: 8px; font-size: 0.84rem; color: #1e293b; margin-right: 6px; margin-bottom: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
         <span>📄 <strong>${escapeHtml(f.name)}</strong> <span style="color: #64748b;">(${sz})</span></span>
-        <button type="button" onclick="removeSelectedFile(${idx})" title="Alisin ang dokumentong ito" style="background: #fee2e2; border: 1px solid #fca5a5; color: #dc2626; border-radius: 50%; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 800; cursor: pointer; padding: 0; line-height: 1;">✕</button>
+        <button type="button" onclick="removeSelectedFile(${idx})" title="Remove this file" style="background: #fee2e2; border: 1px solid #fca5a5; color: #dc2626; border-radius: 50%; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 800; cursor: pointer; padding: 0; line-height: 1;">✕</button>
       </div>
     `;
   });
@@ -2225,7 +2225,7 @@ document.addEventListener('DOMContentLoaded', function() {
           const val = f137Yr.value.trim();
           if (val === '' || !/^[0-9]{4}$/.test(val)) {
             e.preventDefault();
-            alert('Pakipili po ang inyong Year Graduated / Last SY Attended mula sa dropdown list.');
+            alert('Please select your Year Graduated / Last SY Attended from the dropdown list.');
             f137Yr.focus();
             showInputToastError(f137Yr, 'Please select a year');
             return false;
@@ -2237,7 +2237,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (f137School && (f137School.value.includes('Others') || f137School.value.trim().toLowerCase() === 'others')) {
           if (otherInput && otherInput.value.trim() === '') {
             e.preventDefault();
-            alert('Pakilagay po ang buong pangalan at campus address ng inyong transferee school sa ilalim ng "Others".');
+            alert('Please enter the full name and campus address of your transferee school under "Others".');
             otherInput.focus();
             return false;
           }
@@ -2248,7 +2248,7 @@ document.addEventListener('DOMContentLoaded', function() {
       if (['GMC', 'COG', 'COE_ST'].includes(curCode)) {
         if (curCode === 'GMC' && <?= $has_guidance_hold ? 'true' : 'false' ?>) {
           e.preventDefault();
-          alert('Hindi po maaaring magsumite ng Good Moral Certificate dahil may aktibong Disciplinary Hold kayo sa Guidance Office. Mangyaring makipag-ugnayan sa Guidance Office para sa inyong clearance.');
+          alert('You cannot submit a Good Moral Certificate request while you have an active Disciplinary Hold with the Guidance Office. Please coordinate with the Guidance Office to clear your record.');
           return false;
         }
 
@@ -2267,13 +2267,13 @@ document.addEventListener('DOMContentLoaded', function() {
           const val = gmcYr.value.trim();
           if (gmcStatus === 'Graduated' && (val === '' || !/^[0-9]{4}$/.test(val))) {
             e.preventDefault();
-            alert('Pakipili po ang taon ng inyong graduation mula sa dropdown (Required po para sa Graduated / Alumnus).');
+            alert('Please select your graduation year from the dropdown list (Required for Graduated / Alumnus).');
             gmcYr.focus();
             showInputToastError(gmcYr, 'Please select graduation year');
             return false;
           } else if (val !== '' && !/^[0-9]{4}$/.test(val)) {
             e.preventDefault();
-            alert('Invalid Year format: "' + val + '". 4-digit numbers lamang po ang ilagay (hal. 2024, 2026).');
+            alert('Invalid Year format: "' + val + '". Please enter a 4-digit year (e.g., 2024, 2026).');
             gmcYr.focus();
             showInputToastError(gmcYr, '4-digit numbers only (e.g. 2026)');
             return false;
@@ -2304,14 +2304,14 @@ document.addEventListener('DOMContentLoaded', function() {
       // Enforce file attachment for Form 137 / SF10
       if (curCode === 'F137' && selectedFiles.length === 0) {
         e.preventDefault();
-        alert('Required po mag-attach ng supporting document para sa Form 137 / SF10 bago makapag-proceed (hal. Formal Request Letter o Valid ID).');
+        alert('Please attach a supporting document for Form 137 / SF10 before proceeding (for example, a Formal Request Letter or Valid ID).');
         const box = document.getElementById('smart-guard-box');
         const text = document.getElementById('smart-guard-text');
         if (box && text) {
           box.style.backgroundColor = '#fee2e2';
           box.style.borderColor = '#fca5a5';
           box.style.color = '#b91c1c';
-          text.innerHTML = '<strong>Smart Guard:</strong> Required po mag-attach ng kahit 1 supporting document para sa Form 137 / SF10 bago mag-submit. ❌';
+          text.innerHTML = '<strong>Smart Guard:</strong> Please attach at least 1 supporting document for Form 137 / SF10 before submitting. ❌';
         }
         const attGroup = document.getElementById('attachment-form-group');
         if (attGroup) attGroup.scrollIntoView({ behavior: 'smooth' });

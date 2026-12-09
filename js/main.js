@@ -248,16 +248,20 @@ function renderTrackerContent(req) {
             ${req.pickupDate} <span style="font-size: 0.88rem; font-weight: 600; color: #3b82f6;">(${req.pickupDay || ''})</span>
           </div>
           <div style="font-size: 0.8rem; color: #1e40af; margin-top: 3px;">
-            📍 Office of the Registrar &bull; Campus Hours (7:00 AM &ndash; 4:00 PM) &bull; Present your SF10/Form 137 Claim Stub upon claiming
+            ${req.requesterRole === 'teacher'
+              ? '📍 Admin Office &bull; Campus Hours (7:00 AM &ndash; 4:00 PM) &bull; Present your Ready for Release email notification upon claiming'
+              : '📍 Office of the Registrar &bull; Campus Hours (7:00 AM &ndash; 4:00 PM) &bull; Present your SF10/Form 137 Claim Stub upon claiming'}
           </div>
           <div style="font-size: 0.78rem; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 6px 10px; margin-top: 6px; font-weight: 600; line-height: 1.4;">
             <strong>Note: PLEASE OBSERVE PROPER DRESS CODE</strong><br>
             No ID, No Entry. Strictly no sleeveless tops, shorts, ripped jeans, or slippers inside the campus.
           </div>
         </div>
-        <a href="claim_slip.php?ref=${encodeURIComponent(req.id)}" target="_blank" class="btn-primary-cta" style="background: #1d4ed8; padding: 9px 18px; font-size: 0.86rem; font-weight: 700; text-decoration: none; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(29, 78, 216, 0.25);">
-          <span>🎫</span> <span>View Claim Stub ↗</span>
-        </a>
+        ${req.requesterRole !== 'teacher' ? `
+          <a href="claim_slip.php?ref=${encodeURIComponent(req.id)}" target="_blank" class="btn-primary-cta" style="background: #1d4ed8; padding: 9px 18px; font-size: 0.86rem; font-weight: 700; text-decoration: none; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(29, 78, 216, 0.25);">
+            <span>🎫</span> <span>View Claim Stub ↗</span>
+          </a>
+        ` : ''}
       </div>
     ` : ((req.requestCode === 'F137') ? `
       <div style="margin-top: 12px; text-align: right;">

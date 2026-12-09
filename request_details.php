@@ -27,6 +27,8 @@ $error_alert = '';
 
 // Check Guidance Clearance Hold for Good Moral Certificate (GMC)
 $req_id_number = $req['id_number'] ?? '';
+$is_teacher_requester = (strtolower($req['requester_role'] ?? '') === 'teacher');
+$claiming_office = $is_teacher_requester ? 'Admin Office' : 'Office of the Registrar';
 $is_good_moral = ($req['request_type_code'] === 'GMC' || stripos($req['request_type_name'], 'Good Moral') !== false);
 $is_f137 = (($req['request_type_code'] ?? '') === 'F137' || stripos($req['request_type_name'] ?? '', 'Form 137') !== false || stripos($req['request_type_name'] ?? '', 'SF10') !== false);
 $req_guidance_hold = null;
@@ -47,9 +49,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $update_sql = "UPDATE requests SET status = 'Under Review', current_stage = 2, stage2_time = ?, remarks = 'Requirements verified. Under administrative review.' WHERE id = ?";
         $pdo->prepare($update_sql)->execute([$now_str, $req_id]);
 
-        $notif_msg = "Your request for {$req['request_type_name']} is now Under Review by the Office of the Registrar.";
-        $stmt_notif = $pdo->prepare("INSERT INTO notifications (user_id, request_id, title, message) VALUES (?, ?, ?, ?)");
-        $stmt_notif->execute([$req['user_id'], $req['tracking_number'], "Request {$req['tracking_number']} Under Review", $notif_msg]);
+        $notif_msg = "Your request for {$req['request_type_name']} is now Under Review by the {$claiming_office}.";
+        $stmt_notif = $pdo->prepare("INSERT INTO notifications (user_id, request_id, title, message, location) VALUES (?, ?, ?, ?, ?)");
+        $stmt_notif->execute([$req['user_id'], $req['tracking_number'], "Request {$req['tracking_number']} Under Review", $notif_msg, $claiming_office]);
 
         // Send Real-Time Email Notification
         $mail_info = '';
@@ -61,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $req['request_type_name'],
                 'Under Review',
                 'Requirements verified. Your request is now under administrative review.',
-                'Office of the Registrar'
+                $claiming_office
             );
             if ($m_res['success']) {
                 $mail_info = " &bull; Real-time email sent to <strong>{$req['requester_email']}</strong>";
@@ -91,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $req['request_type_name'],
                 'Processing',
                 'Document is currently being prepared and encoded.',
-                'Office of the Registrar'
+                $claiming_office
             );
             if ($m_res['success']) {
                 $mail_info = " &bull; Real-time email sent to <strong>{$req['requester_email']}</strong>";
@@ -155,7 +157,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!empty($pickup_date_input) && strtotime($pickup_date_input)) {
                 $pickup_date_val = date('Y-m-d', strtotime($pickup_date_input));
                 $formatted_pickup = date('F j, Y (l)', strtotime($pickup_date_input));
-                $pickup_schedule_text = " Scheduled pickup date: {$formatted_pickup} at the Office of the Registrar. Note: PLEASE OBSERVE PROPER DRESS CODE — No ID, No Entry. Strictly no sleeveless tops, shorts, ripped jeans, or slippers inside the campus.";
+                $pickup_schedule_text = $is_teacher_requester
+                    ? " Scheduled pickup date: {$formatted_pickup} at the Admin Office. Present your Ready for Release email notification upon claiming. Note: PLEASE OBSERVE PROPER DRESS CODE — No ID, No Entry. Strictly no sleeveless tops, shorts, ripped jeans, or slippers inside the campus."
+                    : " Scheduled pickup date: {$formatted_pickup} at the Office of the Registrar. Note: PLEASE OBSERVE PROPER DRESS CODE — No ID, No Entry. Strictly no sleeveless tops, shorts, ripped jeans, or slippers inside the campus.";
             }
 
             $remarks_text = 'Document is ready for release.' . $pickup_schedule_text;
@@ -175,9 +179,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             // Insert Notification for User
             try {
-                $notif_msg = "Your request for {$req['request_type_name']} has been approved and marked Ready for Release by the Office of the Registrar." . ($pickup_date_val ? " Scheduled pickup date: " . date('F j, Y', strtotime($pickup_date_val)) . ". Please view and present your Claim Slip upon claiming." : " Please proceed to the Office of the Registrar to claim your document.") . " Note: PLEASE OBSERVE PROPER DRESS CODE — No ID, No Entry. Strictly no sleeveless tops, shorts, ripped jeans, or slippers inside the campus.";
-                $stmt_notif = $pdo->prepare("INSERT INTO notifications (user_id, request_id, title, message, location) VALUES (?, ?, ?, ?, 'Office of the Registrar')");
-                $stmt_notif->execute([$req['user_id'], $req['tracking_number'], "Request {$req['tracking_number']} Ready for Release", $notif_msg]);
+                if ($is_teacher_requester) {
+                    $notif_msg = "Your request for {$req['request_type_name']} has been approved and marked Ready for Release by the Admin Office." . ($pickup_date_val ? " Scheduled pickup date: " . date('F j, Y', strtotime($pickup_date_val)) . "." : "") . " Please proceed to the Admin Office and present the Ready for Release email notification to claim your document. Note: PLEASE OBSERVE PROPER DRESS CODE — No ID, No Entry. Strictly no sleeveless tops, shorts, ripped jeans, or slippers inside the campus.";
+                } else {
+                    $notif_msg = "Your request for {$req['request_type_name']} has been approved and marked Ready for Release by the Office of the Registrar." . ($pickup_date_val ? " Scheduled pickup date: " . date('F j, Y', strtotime($pickup_date_val)) . ". Please view and present your Claim Slip upon claiming." : " Please proceed to the Office of the Registrar to claim your document.") . " Note: PLEASE OBSERVE PROPER DRESS CODE — No ID, No Entry. Strictly no sleeveless tops, shorts, ripped jeans, or slippers inside the campus.";
+                }
+                $stmt_notif = $pdo->prepare("INSERT INTO notifications (user_id, request_id, title, message, location) VALUES (?, ?, ?, ?, ?)");
+                $stmt_notif->execute([$req['user_id'], $req['tracking_number'], "Request {$req['tracking_number']} Ready for Release", $notif_msg, $claiming_office]);
             } catch (Exception $ne) {
                 error_log("Failed to insert ready notification: " . $ne->getMessage());
             }
@@ -186,7 +194,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $mail_info = '';
             if (!empty($req['requester_email'])) {
                 try {
-                    $email_body = "Your request has been approved and marked Ready for Release." . ($pickup_date_val ? " Scheduled Pickup Date: " . date('F j, Y (l)', strtotime($pickup_date_val)) . ". Please present your official Claim Slip at the Office of the Registrar." : " Please proceed to the Office of the Registrar to claim your document.") . " Note: PLEASE OBSERVE PROPER DRESS CODE — No ID, No Entry. Strictly no sleeveless tops, shorts, ripped jeans, or slippers inside the campus.";
+                    if ($is_teacher_requester) {
+                        $email_body = "Your request has been approved and marked Ready for Release." . ($pickup_date_val ? " Scheduled Pickup Date: " . date('F j, Y (l)', strtotime($pickup_date_val)) . "." : "") . " Please proceed to the Admin Office and simply present this Ready for Release email notification to claim your document. Note: PLEASE OBSERVE PROPER DRESS CODE — No ID, No Entry. Strictly no sleeveless tops, shorts, ripped jeans, or slippers inside the campus.";
+                    } else {
+                        $email_body = "Your request has been approved and marked Ready for Release." . ($pickup_date_val ? " Scheduled Pickup Date: " . date('F j, Y (l)', strtotime($pickup_date_val)) . ". Please present your official Claim Slip at the Office of the Registrar." : " Please proceed to the Office of the Registrar to claim your document.") . " Note: PLEASE OBSERVE PROPER DRESS CODE — No ID, No Entry. Strictly no sleeveless tops, shorts, ripped jeans, or slippers inside the campus.";
+                    }
                     $m_res = send_request_status_email(
                         $req['requester_email'],
                         $req['full_name'],
@@ -194,7 +206,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $req['request_type_name'],
                         'Ready for Release',
                         $email_body,
-                        'Office of the Registrar'
+                        $claiming_office
                     );
                     if ($m_res['success']) {
                         $mail_info = " &bull; Real-time notification email sent to <strong>{$req['requester_email']}</strong>";
@@ -225,10 +237,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             try {
                 $stmt_notif = $pdo->prepare("INSERT INTO notifications (user_id, request_id, title, message, location) VALUES (?, ?, ?, ?, ?)");
                 $notif_msg = "Your request for {$req['request_type_name']} ({$req['tracking_number']}) has been officially completed and released.";
-                $stmt_notif->execute([$req['user_id'], $req['tracking_number'], "Request {$req['tracking_number']} Completed", $notif_msg, "Registrar's Office"]);
+                $stmt_notif->execute([$req['user_id'], $req['tracking_number'], "Request {$req['tracking_number']} Completed", $notif_msg, $claiming_office]);
 
                 // Insert Notification for Active Registrars and Admins
-                $staff_target_office = ($req['requester_role'] === 'teacher') ? 'Administrator Office' : 'Office of the Registrar';
+                $staff_target_office = $claiming_office;
                 $staff_roles = ($req['requester_role'] === 'teacher') ? "('admin')" : "('registrar', 'admin')";
                 $staff_stmt = $pdo->query("SELECT id FROM users WHERE role IN {$staff_roles} AND status = 'Active'");
                 foreach ($staff_stmt->fetchAll() as $staff) {
@@ -255,7 +267,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $req['request_type_name'],
                         'Completed',
                         'Your document has been released and the transaction is officially completed.',
-                        'Office of the Registrar'
+                        $claiming_office
                     );
                     if ($m_res['success']) {
                         $mail_info = " &bull; Real-time confirmation email sent to <strong>{$req['requester_email']}</strong>";
@@ -683,7 +695,11 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
   <div class="requirements-panel" style="background: #f0fdf4; border-color: #bbf7d0; margin-bottom: 25px;">
     <div style="font-weight: 700; color: #166534;">Document Claiming Advisory</div>
     <div style="font-size: 0.88rem; color: #166534; margin-top: 4px; line-height: 1.55;">
-      The <?= strtolower($req['requester_role']) ?> can claim the physical copy of the document directly at the <strong>Office of the Registrar</strong> during campus hours (7:00 AM &ndash; 4:00 PM). Please present a valid <strong>School ID</strong> and official <strong>Claim Stub</strong> upon claiming.<br>
+      <?php if ($is_teacher_requester): ?>
+        The teacher can claim the physical copy of the document directly at the <strong>Admin Office</strong> during campus hours (7:00 AM &ndash; 4:00 PM). They only need to present the <strong>Ready for Release email notification</strong> upon claiming.<br>
+      <?php else: ?>
+        The <?= strtolower($req['requester_role']) ?> can claim the physical copy of the document directly at the <strong>Office of the Registrar</strong> during campus hours (7:00 AM &ndash; 4:00 PM). Please present a valid <strong>School ID</strong> and official <strong>Claim Stub</strong> upon claiming.<br>
+      <?php endif; ?>
       <span style="color: #92400e; font-weight: 700;">Note: PLEASE OBSERVE PROPER DRESS CODE</span> &mdash; No ID, No Entry. Strictly no sleeveless tops, shorts, ripped jeans, or slippers inside the campus.
     </div>
   </div>

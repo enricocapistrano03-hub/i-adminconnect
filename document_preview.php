@@ -15,6 +15,7 @@ $curr_user_id = (int)$_SESSION['user_id'];
 $curr_user_role = strtolower($_SESSION['role'] ?? 'student');
 $curr_user_name = $_SESSION['full_name'] ?? 'Staff';
 $is_staff = in_array($curr_user_role, ['admin', 'registrar']);
+$preview_office = (strtolower($req['requester_role'] ?? '') === 'teacher') ? 'Admin Office' : 'Office of the Registrar';
 
 $ref = trim($_GET['ref'] ?? ($_POST['ref'] ?? ''));
 if (empty($ref)) {
@@ -602,9 +603,9 @@ if ($is_staff && isset($_GET['export']) && $_GET['export'] === 'word') {
 
   <!-- Delimitation Print Blocker Message (Visible only if student attempts to print) -->
   <div class="print-blocked-msg">
-    ⛔ PRINTING DISABLED BY SCHOOL POLICY<br><br>
+    ⛔ PRINTING DISABLED<br><br>
     Official dry-sealed documents cannot be printed online.<br>
-    Please claim your official hard copy at Taguig Science High School Office of the Registrar.
+    Please claim your official hard copy at Taguig Science High School <?= htmlspecialchars($preview_office) ?>.
   </div>
 
   <!-- Action Toolbar -->
@@ -662,7 +663,7 @@ if ($is_staff && isset($_GET['export']) && $_GET['export'] === 'word') {
       <span style="font-size: 1.6rem; line-height: 1;">🔒</span>
       <div style="font-size: 0.86rem; line-height: 1.5;">
         <strong>Digital Verification Preview Only:</strong><br>
-        Please check the spelling of your name, section/position, and other details. <strong>Printing or downloading this digital draft is not allowed.</strong> To claim the official hard copy with a dry seal and signature, please visit the office.
+        Please check the spelling of your name, section/position, and other details. <strong>Printing or downloading this digital draft is not allowed.</strong> To claim the official hard copy with a dry seal and signature, please visit the <?= htmlspecialchars($preview_office) ?>.
       </div>
     </div>
   <?php endif; ?>

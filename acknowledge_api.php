@@ -19,8 +19,9 @@ if (empty($tracking_number)) {
 }
 
 // Find request
-$stmt = $pdo->prepare("SELECT r.*, rt.name as request_type_name FROM requests r 
+$stmt = $pdo->prepare("SELECT r.*, rt.name as request_type_name, u.role as requester_role FROM requests r 
     JOIN request_types rt ON r.request_type_id = rt.id 
+    JOIN users u ON r.user_id = u.id 
     WHERE r.tracking_number = ? LIMIT 1");
 $stmt->execute([$tracking_number]);
 $req = $stmt->fetch();
@@ -44,6 +45,7 @@ if ($req['status'] !== 'Ready for Release' && $req['status'] !== 'Released' && $
 }
 
 $now_str = date('F j, Y g:i A');
+$claiming_office = (strtolower($req['requester_role'] ?? '') === 'teacher') ? 'Admin Office' : 'Office of the Registrar';
 
 // Update to Completed (Stage 4)
 $stmt_up = $pdo->prepare("UPDATE requests SET status = 'Completed', current_stage = 4, stage4_time = ?, remarks = ?, updated_at = NOW() WHERE id = ?");
@@ -73,7 +75,7 @@ try {
         $tracking_number,
         "Transaction Completed: {$tracking_number}",
         "Your request for {$req['request_type_name']} has been completed and marked as Completed.",
-        'Office of the Registrar'
+        $claiming_office
     ]);
 } catch (Exception $ne) {
     error_log("Failed to insert acknowledge notifications: " . $ne->getMessage());
@@ -92,7 +94,7 @@ try {
             $req['request_type_name'],
             'Completed',
             "Document acknowledged and released on {$now_str}. Transaction completed. Thank you for using i-AdminConnect!",
-            'Office of the Registrar'
+            $claiming_office
         );
     }
 } catch (Exception $me) {

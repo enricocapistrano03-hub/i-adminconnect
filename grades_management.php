@@ -1,8 +1,8 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) session_start();
 $session_role_preview = strtolower($_SESSION['role'] ?? '');
-if ($session_role_preview === 'teacher') {
-    $page_title_custom = '<div class="breadcrumb-nav">Dashboard &gt; Academic Records</div><h1>Student Grade Management &amp; Encoding</h1><p>Upload batch grading sheets via CSV, encode student grades, and manage official TagSci Term 1&ndash;3 records.</p>';
+if (in_array($session_role_preview, ['teacher', 'registrar'], true)) {
+    $page_title_custom = '<div class="breadcrumb-nav">Dashboard &gt; Academic Records</div><h1>Student Grade Management, Encoding &amp; Print</h1><p>Upload batch grading sheets via CSV, encode or edit student grades, and view or print official TagSci Term 1&ndash;3 records.</p>';
 } else {
     $page_title_custom = '<div class="breadcrumb-nav">Dashboard &gt; Academic Records</div><h1>Student Grade Records (View &amp; Print)</h1><p>View and print official Taguig Science High School Learner\'s Performance Reports.</p>';
 }
@@ -14,15 +14,16 @@ if (!in_array($user_role, ['admin', 'registrar', 'teacher'])) {
     exit();
 }
 
-$can_edit_grades = ($user_role === 'teacher');
+$can_edit_grades = in_array($user_role, ['teacher', 'registrar'], true);
+$can_print_grades = in_array($user_role, ['teacher', 'registrar', 'admin'], true);
 $success_msg = '';
 $error_msg = '';
 
 $action = $_POST['action'] ?? ($_GET['action'] ?? '');
 
-// Enforce Teacher-only write/upload authorization (Registrar & Admin are View & Print only)
+// Enforce Teacher & Registrar write/upload authorization (Admin is View & Print only)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($action, ['upload_csv', 'save_student_report', 'delete_grade', 'delete_student_report'], true) && !$can_edit_grades) {
-    $error_msg = "Access Denied: Only Teachers are authorized to upload, encode, edit, or delete student grades. Registrar and Admin accounts are View & Print only.";
+    $error_msg = "Access Denied: Only Teachers and the Registrar are authorized to upload, encode, edit, or delete student grades. Administrator accounts are View & Print only.";
     $action = '';
 }
 
@@ -178,7 +179,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'upload_csv') {
                     $pdo->commit();
                     fclose($handle);
 
-                    log_audit_action($pdo, $user_name, $user_role, "Imported Grades CSV ($file_name): $inserted_count new, $updated_count updated, $skipped_count skipped.");
+                    log_audit_action($pdo, $user_name, $user_role, "Grades CSV Imported by {$user_name} (" . strtoupper($user_role) . "): {$file_name} — {$inserted_count} new, {$updated_count} updated, {$skipped_count} skipped.");
                     $success_msg = "Successfully uploaded and processed <strong>" . ($inserted_count + $updated_count) . "</strong> grade records! (<strong>{$inserted_count}</strong> newly added, <strong>{$updated_count}</strong> updated, <strong>{$skipped_count}</strong> skipped/blank).";
                 } catch (Exception $ex) {
                     $pdo->rollBack();
@@ -223,10 +224,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'save_student_report') 
     } else {
         $pdo->beginTransaction();
         try {
+            // Snapshot existing grades for audit diff tracking (who edited what)
+            $prev_stmt = $pdo->prepare("SELECT id, subject_name, q1, q2, q3, final_grade FROM student_grades WHERE lrn = ? AND school_year = ?");
+            $prev_stmt->execute([$lrn, $school_year]);
+            $prev_by_id = [];
+            $prev_by_name = [];
+            foreach ($prev_stmt->fetchAll() as $prow) {
+                $prev_by_id[(int)$prow['id']] = $prow;
+                $prev_by_name[strtolower(trim($prow['subject_name']))] = $prow;
+            }
+            $change_notes = [];
+
             $deleted_cnt = 0;
             if ($deleted_ids_raw !== '') {
                 $del_arr = array_filter(array_map('intval', explode(',', $deleted_ids_raw)), function($x) { return $x > 0; });
                 if (!empty($del_arr)) {
+                    foreach ($del_arr as $did) {
+                        if (isset($prev_by_id[$did])) {
+                            $change_notes[] = "Removed {$prev_by_id[$did]['subject_name']}";
+                        }
+                    }
                     $ph = implode(',', array_fill(0, count($del_arr), '?'));
                     $del_stmt = $pdo->prepare("DELETE FROM student_grades WHERE id IN ({$ph})");
                     $del_stmt->execute(array_values($del_arr));
@@ -306,10 +323,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'save_student_report') 
                     ]);
                 }
                 $saved_cnt++;
+
+                // Compare old vs new scores for detailed audit log
+                $old_rec = ($rid > 0 && isset($prev_by_id[$rid])) ? $prev_by_id[$rid] : ($prev_by_name[strtolower($sub_name)] ?? null);
+                $fmt_g = function($v) { return ($v === null || $v === '') ? '-' : (string)round((float)$v); };
+                if ($old_rec) {
+                    $diffs = [];
+                    if ($fmt_g($old_rec['q1']) !== $fmt_g($q1)) $diffs[] = "T1: " . $fmt_g($old_rec['q1']) . "→" . $fmt_g($q1);
+                    if ($fmt_g($old_rec['q2']) !== $fmt_g($q2)) $diffs[] = "T2: " . $fmt_g($old_rec['q2']) . "→" . $fmt_g($q2);
+                    if ($fmt_g($old_rec['q3']) !== $fmt_g($q3)) $diffs[] = "T3: " . $fmt_g($old_rec['q3']) . "→" . $fmt_g($q3);
+                    if (!empty($diffs)) {
+                        $change_notes[] = "{$sub_name} (" . implode(', ', $diffs) . ")";
+                    }
+                } else {
+                    if ($q1 !== null || $q2 !== null || $q3 !== null) {
+                        $change_notes[] = "Added {$sub_name} (T1:" . $fmt_g($q1) . ", T2:" . $fmt_g($q2) . ", T3:" . $fmt_g($q3) . ")";
+                    }
+                }
             }
 
             $pdo->commit();
-            log_audit_action($pdo, $user_name, $user_role, "Saved Student Report Card: {$student_name} (LRN: {$lrn}, SY: {$school_year}) — {$saved_cnt} subjects saved, {$deleted_cnt} removed.");
+            $diff_summary = !empty($change_notes)
+                ? ' | Changes: ' . implode('; ', array_slice($change_notes, 0, 6)) . (count($change_notes) > 6 ? ' (+' . (count($change_notes) - 6) . ' more)' : '')
+                : ' (saved/updated profile & subjects)';
+            log_audit_action(
+                $pdo,
+                $user_name,
+                $user_role,
+                "Grades Edited by {$user_name} (" . strtoupper($user_role) . ") for {$student_name} (LRN: {$lrn}, SY: {$school_year}) — {$saved_cnt} subjects saved, {$deleted_cnt} removed{$diff_summary}"
+            );
             $success_msg = "Successfully saved <strong>{$saved_cnt} subjects</strong> for <strong>" . htmlspecialchars($student_name) . "</strong> (S.Y. " . htmlspecialchars($school_year) . ")!";
         } catch (Exception $ex) {
             $pdo->rollBack();
@@ -330,7 +372,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'delete_grade') {
     if ($rec) {
         $del = $pdo->prepare("DELETE FROM student_grades WHERE id = ?");
         $del->execute([$target_id]);
-        log_audit_action($pdo, $user_name, $user_role, "Deleted Grade Record ID {$target_id}: {$rec['student_name']} - {$rec['subject_name']}");
+        log_audit_action($pdo, $user_name, $user_role, "Grade Record Deleted by {$user_name} (" . strtoupper($user_role) . ") — ID {$target_id}: {$rec['student_name']} ({$rec['subject_name']})");
         $success_msg = "Grade record for <strong>" . htmlspecialchars($rec['student_name']) . "</strong> ({$rec['subject_name']}) has been deleted.";
     } else {
         $error_msg = "Grade record not found.";
@@ -346,7 +388,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'delete_student_report'
         $del = $pdo->prepare("DELETE FROM student_grades WHERE lrn = ? AND school_year = ?");
         $del->execute([$target_lrn, $target_sy]);
         $cnt = $del->rowCount();
-        log_audit_action($pdo, $user_name, $user_role, "Deleted {$cnt} grade rows for {$target_name} (LRN: {$target_lrn}, SY: {$target_sy})");
+        log_audit_action($pdo, $user_name, $user_role, "Student Grade Report Deleted by {$user_name} (" . strtoupper($user_role) . "): {$cnt} grade rows deleted for {$target_name} (LRN: {$target_lrn}, SY: {$target_sy})");
         $success_msg = "Deleted <strong>{$cnt}</strong> subject grade records for <strong>" . htmlspecialchars($target_name) . "</strong> (S.Y. " . htmlspecialchars($target_sy) . ").";
     } else {
         $error_msg = "Missing LRN or School Year for delete request.";
@@ -542,7 +584,7 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
       <?php else: ?>
         <div style="background: #eff6ff; border: 1.5px solid #bfdbfe; color: #1e40af; padding: 9px 16px; border-radius: 10px; font-size: 0.84rem; font-weight: 700; display: inline-flex; align-items: center; gap: 8px;">
           <span>🖨️</span>
-          <span>View &amp; Print Mode Only &mdash; Only Teachers can upload or edit student grades</span>
+          <span>View &amp; Print Mode Only &mdash; Only Teachers and the Registrar can upload or edit student grades</span>
         </div>
       <?php endif; ?>
     </div>
@@ -582,7 +624,7 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
   <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; background: #f8fafc; padding: 10px 14px; border-radius: 10px; border: 1px solid #e2e8f0;">
     <div style="font-size: 0.83rem; color: #475569;">
       <?php if ($can_edit_grades): ?>
-        💡 <strong>Quick Edit:</strong> Click <strong>✏️ Edit All Grades</strong> next to a student to edit all subjects and Term 1&ndash;3 grades on one screen.
+        💡 <strong>Quick Edit &amp; Print:</strong> Click <strong>✏️ Edit All Grades</strong> next to a student to edit all subjects and Term 1&ndash;3 grades on one screen, or click <strong>📜 View &amp; Print Report</strong> to print their official A4 <em>Learner's Performance Report</em>.
       <?php else: ?>
         🖨️ <strong>View &amp; Print Records:</strong> Click <strong>📜 View &amp; Print Report</strong> next to a student to view and print their official A4 <em>Learner's Performance Report</em>.
       <?php endif; ?>
@@ -623,7 +665,7 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
               <td colspan="7" style="text-align: center; color: #94a3b8; padding: 48px 20px;">
                 <div style="font-size: 2.2rem; margin-bottom: 8px;">📊</div>
                 <div style="font-weight: 700; color: #475569; font-size: 1rem;">No grade records found</div>
-                <div style="font-size: 0.85rem; color: #94a3b8; margin-top: 4px;"><?= $can_edit_grades ? 'Click <strong>"Encode Student Grades (All Subjects)"</strong> or <strong>"Upload CSV / Excel"</strong> to add records.' : 'No grade records have been uploaded by Teachers yet.' ?></div>
+                <div style="font-size: 0.85rem; color: #94a3b8; margin-top: 4px;"><?= $can_edit_grades ? 'Click <strong>"Encode Student Grades (All Subjects)"</strong> or <strong>"Upload CSV / Excel"</strong> to add records.' : 'No grade records have been uploaded yet.' ?></div>
               </td>
             </tr>
           <?php else: ?>
@@ -679,10 +721,10 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
                   <?php endif; ?>
                   <button type="button"
                     class="btn-primary-cta"
-                    style="padding: 6px 12px; font-size: 0.78rem; background: <?= $can_edit_grades ? '#f8fafc' : '#0284c7' ?>; color: <?= $can_edit_grades ? '#0284c7' : '#ffffff' ?>; border: <?= $can_edit_grades ? '1px solid #bae6fd' : 'none' ?>; box-shadow: none;"
+                    style="padding: 6px 12px; font-size: 0.78rem; background: #0284c7; color: #ffffff; border: none; box-shadow: none;"
                     onclick='viewStudentCard(<?= json_encode($stu['lrn']) ?>, <?= json_encode($stu['student_name']) ?>, <?= json_encode($stu['school_year']) ?>, <?= json_encode($stu['semester']) ?>)'
-                    title="<?= $can_edit_grades ? "View Learner's Performance Report" : "View & Print Learner's Performance Report" ?>">
-                    <?= $can_edit_grades ? '📜 Report' : '📜 View &amp; Print Report' ?>
+                    title="View &amp; Print Learner's Performance Report">
+                    📜 View &amp; Print Report
                   </button>
                   <?php if ($can_edit_grades): ?>
                     <button type="button"
@@ -721,7 +763,7 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
               <td colspan="10" style="text-align: center; color: #94a3b8; padding: 48px 20px;">
                 <div style="font-size: 2.2rem; margin-bottom: 8px;">📊</div>
                 <div style="font-weight: 700; color: #475569; font-size: 1rem;">No grade records found</div>
-                <div style="font-size: 0.85rem; color: #94a3b8; margin-top: 4px;"><?= $can_edit_grades ? 'Click <strong>"Upload CSV / Excel"</strong> or <strong>"Encode Student Grades (All Subjects)"</strong> to add records.' : 'No grade records have been uploaded by Teachers yet.' ?></div>
+                <div style="font-size: 0.85rem; color: #94a3b8; margin-top: 4px;"><?= $can_edit_grades ? 'Click <strong>"Upload CSV / Excel"</strong> or <strong>"Encode Student Grades (All Subjects)"</strong> to add records.' : 'No grade records have been uploaded yet.' ?></div>
               </td>
             </tr>
           <?php else: ?>
@@ -780,10 +822,10 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
                 <td style="text-align: center; white-space: nowrap;">
                   <button type="button"
                     class="btn-primary-cta"
-                    style="padding: 6px 10px; font-size: 0.78rem; background: <?= $can_edit_grades ? '#f8fafc' : '#0284c7' ?>; color: <?= $can_edit_grades ? '#0284c7' : '#ffffff' ?>; border: <?= $can_edit_grades ? '1px solid #bae6fd' : 'none' ?>; box-shadow: none;"
+                    style="padding: 6px 10px; font-size: 0.78rem; background: #0284c7; color: #ffffff; border: none; box-shadow: none;"
                     onclick='viewStudentCard(<?= json_encode($row['lrn']) ?>, <?= json_encode($row['student_name']) ?>, <?= json_encode($row['school_year']) ?>, <?= json_encode($row['semester']) ?>)'
-                    title="<?= $can_edit_grades ? "View Learner's Performance Report" : "View & Print Learner's Performance Report" ?>">
-                    <?= $can_edit_grades ? '📜 Report' : '📜 View &amp; Print' ?>
+                    title="View &amp; Print Learner's Performance Report">
+                    📜 View &amp; Print
                   </button>
                   <?php if ($can_edit_grades): ?>
                     <button type="button"
@@ -1031,7 +1073,7 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
         </div>
       </div>
       <div style="display: flex; gap: 8px; align-items: center;">
-        <?php if (in_array($user_role, ['admin', 'registrar'])): ?>
+        <?php if ($can_print_grades): ?>
           <button onclick="printSF9()" class="btn-primary-cta" style="background: #0284c7; padding: 6px 14px; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 4px;">
             🖨️ Print Report
           </button>

@@ -432,7 +432,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'batch_graduate') {
     $candidates = $stmt_c->fetchAll(PDO::FETCH_ASSOC);
 
     if (empty($candidates)) {
-        $error_msg = "Walang nahanap na aktibong mag-aaral sa {$target_level}" . ($target_section !== 'ALL' ? " ({$target_section})" : "") . " na eligible para i-graduate.";
+        $error_msg = "No active students found in {$target_level}" . ($target_section !== 'ALL' ? " ({$target_section})" : "") . " eligible for graduation.";
     } else {
         // Fetch active disciplinary holds if disciplinary_records table exists
         $active_holds_map = [];
@@ -470,13 +470,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'batch_graduate') {
             $audit_msg = "Batch graduated {$grad_count} student(s) in {$target_level}" . ($target_section !== 'ALL' ? " ({$target_section})" : "") . " to 'Graduated' status.";
             log_audit_action($pdo, $user_name, 'ADMIN', $audit_msg);
 
-            $success_msg = "🎓 <strong>Batch Graduation Successful!</strong> Matagumpay na nai-set bilang <strong>Graduated / Alumni</strong> ang <strong>{$grad_count} mag-aaral</strong> sa {$target_level}" . ($target_section !== 'ALL' ? " ({$target_section})" : "") . ".";
+            $success_msg = "🎓 <strong>Batch Graduation Successful!</strong> Successfully marked <strong>{$grad_count} student(s)</strong> in {$target_level}" . ($target_section !== 'ALL' ? " ({$target_section})" : "") . " as <strong>Graduated / Alumni</strong>.";
 
             if (!empty($held_students)) {
-                $success_msg .= "<br><div style='margin-top: 8px; font-size: 0.88rem; color: #b91c1c; background: #fee2e2; padding: 8px 12px; border-radius: 6px;'>⚠️ <strong>Pansamantalang Hindi Naisama (Active Guidance Hold):</strong> " . count($held_students) . " estudyante ang may active disciplinary hold sa Guidance Office kaya pinanatili munang Active hanggang mag-clear: " . htmlspecialchars(implode(', ', $held_students)) . "</div>";
+                $success_msg .= "<br><div style='margin-top: 8px; font-size: 0.88rem; color: #b91c1c; background: #fee2e2; padding: 8px 12px; border-radius: 6px;'>⚠️ <strong>Skipped Temporarily (Active Guidance Hold):</strong> " . count($held_students) . " student(s) currently have an active disciplinary hold with the Guidance Office and were kept as Active until cleared: " . htmlspecialchars(implode(', ', $held_students)) . "</div>";
             }
         } else {
-            $error_msg = "Lahat ng " . count($candidates) . " kandidatong mag-aaral sa {$target_level} ay may aktibong Guidance Disciplinary Hold kaya walang na-graduate.";
+            $error_msg = "All " . count($candidates) . " candidate student(s) in {$target_level} have an active Guidance Disciplinary Hold, so none were graduated.";
         }
     }
 }
@@ -1117,16 +1117,16 @@ $all_users = $stmt->fetchAll();
       <button type="button" class="modal-close-btn" onclick="closeBatchGraduateModal()" style="color: #ffffff;">&times;</button>
     </div>
 
-    <form method="POST" action="users.php" onsubmit="return confirm('Sigurado ba kayong nais i-set bilang Graduated / Alumni ang mga napiling mag-aaral?');">
+    <form method="POST" action="users.php" onsubmit="return confirm('Are you sure you want to set the selected students as Graduated / Alumni?');">
       <input type="hidden" name="action" value="batch_graduate">
 
       <div class="user-modal-body">
         <div style="background: #eef2ff; border: 1.5px solid #c7d2fe; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px;">
           <div style="font-weight: 700; color: #3730a3; font-size: 0.88rem; margin-bottom: 3px;">
-            ℹ️ Paano Gumagana ang Batch Graduation:
+            ℹ️ How Batch Graduation Works:
           </div>
           <p style="font-size: 0.8rem; color: #4338ca; margin: 0; line-height: 1.45;">
-            Hindi awtomatikong nagiging graduate ang mga estudyante base lamang sa petsa o kalendaryo upang maiwasang maging "Graduated" ang may mga back subjects o kulang na requirements. Sa pamamagitan ng tool na ito, opisyal at ligtas na mai-a-update ang status ng buong batch ng mga Grade 12 students patungong <strong>Graduated (Alumni)</strong> sa isang pindot lamang.
+            Students are not marked as graduated automatically by date so that learners with back subjects or pending clearances are not marked prematurely. Use this tool to safely update an eligible Grade 12 (or Grade 10) batch to <strong>Graduated (Alumni)</strong> in one click.
           </p>
         </div>
 
@@ -1141,18 +1141,18 @@ $all_users = $stmt->fetchAll();
               <?php endif; ?>
             <?php endforeach; ?>
           </select>
-          <small style="color: #64748b; font-size: 0.76rem; display: block; margin-top: 3px;">Piliin ang antas ng mga mag-aaral na nagtapos na.</small>
+          <small style="color: #64748b; font-size: 0.76rem; display: block; margin-top: 3px;">Select the grade level of the graduating students.</small>
         </div>
 
         <div class="form-group" style="margin-bottom: 14px;">
           <label class="form-label" style="font-weight: 700; color: #1e293b;">Section / Strand Filter <span style="font-weight: normal; color: #64748b;">(Optional)</span></label>
           <select name="target_section" id="batch_target_section" class="form-control">
-            <option value="ALL" selected>-- Lahat ng Seksyon sa Napiling Grade Level (Buong Batch) --</option>
+            <option value="ALL" selected>-- All Sections in Selected Grade Level (Full Batch) --</option>
             <?php foreach ($grad_sections as $sec): ?>
               <option value="<?= htmlspecialchars($sec) ?>"><?= htmlspecialchars($sec) ?></option>
             <?php endforeach; ?>
           </select>
-          <small style="color: #64748b; font-size: 0.76rem; display: block; margin-top: 3px;">Maaaring buong batch o isang partikular na section lang ang i-graduate.</small>
+          <small style="color: #64748b; font-size: 0.76rem; display: block; margin-top: 3px;">You can graduate the full batch or choose one specific section.</small>
         </div>
 
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px;">
@@ -1160,20 +1160,20 @@ $all_users = $stmt->fetchAll();
             <input type="checkbox" name="skip_disciplinary_holds" value="1" checked style="margin-top: 3px; width: 17px; height: 17px; accent-color: #4338ca;">
             <div style="font-size: 0.82rem; color: #1e293b; line-height: 1.4;">
               <strong style="color: #991b1b;">Guidance Disciplinary Safety Guard:</strong>
-              I-hold (huwag munang i-graduate) ang mga estudyanteng may aktibong kaso sa Guidance Office hanggang makuha ang kanilang official clearance.
+              Hold students with an active Guidance Office case (do not graduate them yet) until they receive official clearance.
             </div>
           </label>
         </div>
 
         <div style="font-size: 0.78rem; color: #64748b; line-height: 1.4;">
-          🔒 <strong>Record Integrity:</strong> Ang mga nakaraang dokumento, requests, at grades ng mga mag-aaral ay mananatiling buo at mababasa pa rin sa archive ng system.
+          🔒 <strong>Record Integrity:</strong> Previous documents, requests, and grades of these students will stay intact and accessible in the system archive.
         </div>
       </div>
 
       <div class="user-modal-footer">
         <button type="button" class="btn-primary-cta" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; box-shadow: none;" onclick="closeBatchGraduateModal()">Cancel</button>
         <button type="submit" class="btn-primary-cta" style="background: linear-gradient(135deg, #3730a3 0%, #4f46e5 100%); box-shadow: 0 4px 12px rgba(67, 56, 202, 0.3);">
-          🎓 I-graduate ang Batch
+          🎓 Graduate Batch
         </button>
       </div>
     </form>

@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             if ($lockout_time > $now) {
                 $rem_secs = $lockout_time - $now;
                 $rem_mins = ceil($rem_secs / 60);
-                $error = "Temporary Login Restriction! Naka-restrict ang pag-login dahil sa 5 sunod-sunod na maling pagsubok sa password. Para sa seguridad laban sa automated brute-force attacks, mangyaring maghintay ng {$rem_mins} minuto bago subukang mag-login muli. (Maaari ring i-unlock agad ng Administrator).";
+                $error = "Temporary Login Restriction: Sign-in is temporarily locked after 5 wrong password attempts. For account security, please wait {$rem_mins} minute(s) before trying again, or contact the School Administrator to unlock your account.";
                 $active_tab = 'login';
             } else {
                 // If the 15-minute cooldown period has passed, auto-reset the failed attempt counter
@@ -100,13 +100,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                             $pdo->prepare("UPDATE users SET login_attempts = 5, lockout_time = ? WHERE id = ?")->execute([$new_lockout_until, $user['id']]);
                         } catch (Exception $e) {}
                         log_audit_action($pdo, $user['full_name'], $user['role'], "Temporary login restriction applied: 5 consecutive failed login attempts (15-minute cooldown)");
-                        $error = "Temporary Login Restriction! Naka-5 sunod-sunod na maling pagsubok ka na sa password. Para maprotektahan ang account laban sa automated brute-force attacks, pansamantalang pinatawan ng 15 minutong restriction ang pag-login. Maaari kang mag-login muli pagkatapos ng 15 minuto o makipag-ugnayan sa Administrator.";
+                        $error = "Temporary Login Restriction: You have entered the wrong password 5 times in a row. To protect your account, sign-in is locked for 15 minutes. Please try again after 15 minutes or contact the School Administrator.";
                     } else {
                         try {
                             $pdo->prepare("UPDATE users SET login_attempts = ?, lockout_time = 0 WHERE id = ?")->execute([$new_attempts, $user['id']]);
                         } catch (Exception $e) {}
                         $remaining = 5 - $new_attempts;
-                        $error = "Maling password (Attempt {$new_attempts} of 5). May {$remaining} na lamang na natitirang pagsubok bago pansamantalang ma-restrict ang pag-login sa loob ng 15 minuto. Kung nakalimutan ang password, mangyaring makipag-ugnayan sa School Administrator.";
+                        $error = "Incorrect password (Attempt {$new_attempts} of 5). You have {$remaining} attempt(s) left before a 15-minute temporary lock. Use \"Forgot Password?\" below to reset your password, or contact the School Administrator.";
                     }
                     $active_tab = 'login';
                 }

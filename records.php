@@ -89,7 +89,7 @@ $records = $stmt->fetchAll();
         <?php else: ?>
           <tr>
             <td colspan="8" style="text-align: center; color: #94a3b8; padding: 35px 20px;">
-              Walang completed o released records na nahanap sa archive.
+              No completed or released records found in the archive.
             </td>
           </tr>
         <?php endif; ?>

@@ -544,7 +544,7 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
     </div>
     <div style="font-size: 0.82rem; color: #92400e; margin-top: 8px;">
       <?php if ($is_cr): ?>
-        Mangyaring i-update at ilagay ang tamang rating points sa ibaba ayon sa inyong opisyal na record o koordinasyon sa inyong Head Coordinator. Hindi na kailangan mag-attach ng files.
+        Please update and enter the correct rating points below based on your official record or after checking with your Head Coordinator. No file upload is needed.
       <?php else: ?>
         Please attach the corrected document below. Your Request ID (<strong><?= htmlspecialchars($req['tracking_number']) ?></strong>) and original request details will remain unchanged.
       <?php endif; ?>
@@ -627,7 +627,7 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
         </div>
 
         <div style="margin-top: 12px; font-size: 0.82rem; color: #166534; display: flex; align-items: flex-start; gap: 6px; line-height: 1.45;">
-          <span>ℹ️</span> <em>Hindi na kailangan mag-attach ng anumang file para sa Certificate of Rating. Ilagay lamang ang tamang points na na-coordinate sa inyong Subject o Head Coordinator upang ma-verify muli ng Administrator.</em>
+          <span>ℹ️</span> <em>No file upload is required for Certificate of Rating. Just enter the verified points coordinated with your Subject or Head Coordinator so the Administrator can review it again.</em>
         </div>
       </div>
     <?php else: ?>
@@ -638,7 +638,7 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
             <span>📁</span> Form 137 / SF10 Student Information <span style="font-size: 0.75rem; font-weight: 700; color: #1d4ed8; background: #dbeafe; padding: 2px 8px; border-radius: 6px;">Required by Registrar</span>
           </div>
           <p style="font-size: 0.82rem; color: #1e40af; margin: 0 0 14px 0; line-height: 1.45;">
-            Maaari ninyong baguhin o itama ang inyong Recent Section, Taon kung kailan nagtapos, o Transferee School kung kinakailangan:
+            You may update or correct your Recent Section, Year Graduated, or Transferee School below if needed:
           </p>
 
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
@@ -700,7 +700,7 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
             <span>📋</span> <?= $is_coe ? 'Certificate of Employment (COE) Information' : 'Service Record (SR) Information' ?> <span style="font-size: 0.75rem; font-weight: 700; color: #15803d; background: #dcfce7; padding: 2px 8px; border-radius: 6px;">Required by Admin</span>
           </div>
           <p style="font-size: 0.82rem; color: #166534; margin: 0 0 14px 0; line-height: 1.45;">
-            Maaari ninyong i-update ang inyong employment records sa ibaba kung kinakailangan:
+            You may update your employment records below if needed:
           </p>
 
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
@@ -834,13 +834,13 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
             <span><?= $edit_icon ?></span> <?= $edit_doc_name ?> Student Information <span style="font-size: 0.75rem; font-weight: 700; color: #15803d; background: #dcfce7; padding: 2px 8px; border-radius: 6px;"><?= $edit_badge ?></span>
           </div>
           <p style="font-size: 0.82rem; color: #166534; margin: 0 0 14px 0; line-height: 1.45;">
-            Maaari ninyong baguhin o i-update ang inyong student details kung kinakailangan:
+            You may update your student details below if needed:
           </p>
 
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
             <div style="grid-column: 1 / -1;">
               <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">
-                Full Name (Pangalan ng Mag-aaral) <span style="color: #ef4444;">*</span>
+                Full Name <span style="color: #ef4444;">*</span>
               </label>
               <input 
                 type="text" 
@@ -872,14 +872,14 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
                 Student Status <span style="color: #ef4444;">*</span>
               </label>
               <select name="gmc_status" class="form-control" style="background: #ffffff;">
-                <option value="Currently Enrolled" <?= ($gmc_status === 'Currently Enrolled') ? 'selected' : '' ?>>Currently Enrolled (Kasalukuyang Nag-aaral)</option>
-                <option value="Graduated" <?= ($gmc_status === 'Graduated') ? 'selected' : '' ?>>Graduated / Alumnus (Naka-graduate na)</option>
+                <option value="Currently Enrolled" <?= ($gmc_status === 'Currently Enrolled') ? 'selected' : '' ?>>Currently Enrolled</option>
+                <option value="Graduated" <?= ($gmc_status === 'Graduated') ? 'selected' : '' ?>>Graduated / Alumnus</option>
               </select>
             </div>
 
             <div>
               <label class="form-label" style="font-size: 0.82rem; font-weight: 700; color: #166534; margin-bottom: 4px;">
-                Year Graduated (Optional kung Currently Enrolled)
+                Year Graduated (Optional if Currently Enrolled)
               </label>
               <input 
                 type="text" 
@@ -912,7 +912,7 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
       <!-- File Attachment section for non-CR documents -->
       <div class="form-group">
         <label class="form-label">
-          Upload Corrected / Supporting Document(s) <span style="font-weight: normal; color: #64748b;">(Pwede mag-attach ng kahit ilan / Multiple Documents — PDF, JPG, PNG)</span>
+          Upload Corrected / Supporting Document(s) <span style="font-weight: normal; color: #64748b;">(Multiple Documents Allowed — PDF, JPG, PNG)</span>
         </label>
         <div style="display: flex; align-items: center; gap: 12px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 14px; flex-wrap: wrap;">
           <label for="attachment" style="background: #e2e8f0; border: 1px solid #cbd5e1; padding: 8px 18px; border-radius: 6px; font-size: 0.85rem; font-weight: 700; cursor: pointer; color: #1e293b; display: inline-flex; align-items: center; gap: 6px;">
@@ -939,7 +939,7 @@ $status_class = strtolower(str_replace(' ', '-', $req['status']));
         name="requester_notes" 
         class="form-control" 
         rows="3" 
-        placeholder="<?= $is_cr ? 'Halimbawa: Na-check at na-confirm na po sa Head Coordinator ang tamang points...' : ($is_f137 ? 'Halimbawa: Na-update na po ang transferee school name...' : 'Explain any corrections made or details requested by the office...') ?>"
+        placeholder="<?= $is_cr ? 'Example: Confirmed the correct rating points with my Head Coordinator...' : ($is_f137 ? 'Example: Updated the transferee school name...' : 'Explain any corrections made or details requested by the office...') ?>"
       ></textarea>
     </div>
 
@@ -1076,7 +1076,7 @@ function syncAndRenderFiles() {
     fileListHtml += `
       <div style="display: inline-flex; align-items: center; gap: 8px; background: #ffffff; border: 1.5px solid #cbd5e1; padding: 5px 10px; border-radius: 8px; font-size: 0.84rem; color: #1e293b; margin-right: 6px; margin-bottom: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
         <span>📄 <strong>${escapeHtml(f.name)}</strong> <span style="color: #64748b;">(${sz})</span></span>
-        <button type="button" onclick="removeSelectedFile(${idx})" title="Alisin ang dokumentong ito" style="background: #fee2e2; border: 1px solid #fca5a5; color: #dc2626; border-radius: 50%; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 800; cursor: pointer; padding: 0; line-height: 1;">✕</button>
+        <button type="button" onclick="removeSelectedFile(${idx})" title="Remove this file" style="background: #fee2e2; border: 1px solid #fca5a5; color: #dc2626; border-radius: 50%; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 800; cursor: pointer; padding: 0; line-height: 1;">✕</button>
       </div>
     `;
   });

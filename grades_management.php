@@ -447,24 +447,63 @@ $kpi_subjects = (int)$pdo->query("SELECT COUNT(DISTINCT subject_name) FROM stude
 $distinct_sy = $pdo->query("SELECT DISTINCT school_year FROM student_grades ORDER BY school_year DESC")->fetchAll(PDO::FETCH_COLUMN);
 $distinct_grades = $pdo->query("SELECT DISTINCT grade_level FROM student_grades ORDER BY grade_level ASC")->fetchAll(PDO::FETCH_COLUMN);
 
+$grade_tabs = ['Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'];
+$sections_by_grade = array_fill_keys($grade_tabs, []);
 $section_counts = [];
+$section_to_grade = [];
+
+$resolve_grade_tab = function($sec_name, $yr_lvl = '') {
+    if (preg_match('/^\s*(7|8|9|10|11|12)\b/', (string)$sec_name, $m)) {
+        return 'Grade ' . $m[1];
+    }
+    if (preg_match('/\b(7|8|9|10|11|12)\b/', (string)$yr_lvl, $m)) {
+        return 'Grade ' . $m[1];
+    }
+    return 'Other';
+};
+
 try {
-    $sec_u_stmt = $pdo->query("SELECT TRIM(section) as sec_name, COUNT(*) as cnt FROM users WHERE role = 'student' AND status IN ('Active', 'Graduated') AND section IS NOT NULL AND TRIM(section) != '' GROUP BY TRIM(section) ORDER BY sec_name ASC");
+    $sec_u_stmt = $pdo->query("SELECT TRIM(section) as sec_name, MAX(TRIM(year_level)) as yr_lvl, COUNT(*) as cnt FROM users WHERE role = 'student' AND status IN ('Active', 'Graduated') AND section IS NOT NULL AND TRIM(section) != '' GROUP BY TRIM(section) ORDER BY sec_name ASC");
     foreach ($sec_u_stmt->fetchAll(PDO::FETCH_ASSOC) as $sr) {
         $sec_label = $sr['sec_name'];
-        $section_counts[$sec_label] = (int)$sr['cnt'];
+        $cnt = (int)$sr['cnt'];
+        $g_tab = $resolve_grade_tab($sec_label, $sr['yr_lvl'] ?? '');
+        $section_counts[$sec_label] = $cnt;
+        $section_to_grade[$sec_label] = $g_tab;
+        if (!isset($sections_by_grade[$g_tab])) $sections_by_grade[$g_tab] = [];
+        $sections_by_grade[$g_tab][$sec_label] = $cnt;
     }
 } catch (Exception $e) {}
 try {
-    $sec_g_stmt = $pdo->query("SELECT DISTINCT TRIM(section) as sec_name FROM student_grades WHERE section IS NOT NULL AND TRIM(section) != '' ORDER BY sec_name ASC");
-    foreach ($sec_g_stmt->fetchAll(PDO::FETCH_COLUMN) as $gsec) {
+    $sec_g_stmt = $pdo->query("SELECT DISTINCT TRIM(section) as sec_name, MAX(TRIM(grade_level)) as yr_lvl FROM student_grades WHERE section IS NOT NULL AND TRIM(section) != '' GROUP BY TRIM(section) ORDER BY sec_name ASC");
+    foreach ($sec_g_stmt->fetchAll(PDO::FETCH_ASSOC) as $gs) {
+        $gsec = $gs['sec_name'];
         if (!isset($section_counts[$gsec])) {
+            $g_tab = $resolve_grade_tab($gsec, $gs['yr_lvl'] ?? '');
             $section_counts[$gsec] = 0;
+            $section_to_grade[$gsec] = $g_tab;
+            if (!isset($sections_by_grade[$g_tab])) $sections_by_grade[$g_tab] = [];
+            $sections_by_grade[$g_tab][$gsec] = 0;
         }
     }
 } catch (Exception $e) {}
 ksort($section_counts, SORT_NATURAL | SORT_FLAG_CASE);
+foreach ($sections_by_grade as $gk => &$glist) {
+    ksort($glist, SORT_NATURAL | SORT_FLAG_CASE);
+}
+unset($glist);
 $distinct_sections = array_keys($section_counts);
+
+// Resolve active Grade Level tab (either chosen explicitly or inferred from selected section)
+$active_grade_tab = ($grade_filter !== 'ALL' && $grade_filter !== '') ? $grade_filter : 'ALL';
+if ($active_grade_tab === 'ALL' && $section_filter !== 'ALL' && $section_filter !== '') {
+    foreach ($section_to_grade as $s_key => $g_val) {
+        if (strcasecmp($s_key, $section_filter) === 0) {
+            $active_grade_tab = $g_val;
+            break;
+        }
+    }
+}
 
 // Canonical TagSci curriculum ordering
 $default_tagsci_subjects = tagsci_default_subjects();
@@ -630,18 +669,24 @@ if ($view_mode === 'students' && $section_filter !== 'ALL' && $section_filter !=
     <!-- Search & Filter Form -->
     <form method="GET" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
       <input type="hidden" name="view" value="<?= htmlspecialchars($view_mode) ?>">
+      <input type="hidden" name="grade" value="<?= htmlspecialchars($active_grade_tab) ?>">
       <input 
         type="text" 
         name="search" 
         class="form-control" 
         placeholder="Search LRN, name, subject..." 
         value="<?= htmlspecialchars($search) ?>"
-        style="width: 205px;"
+        style="width: 210px;"
       />
 
       <select name="section" class="form-control" style="width: auto;" onchange="this.form.submit()">
-        <option value="ALL">All Sections</option>
-        <?php foreach ($section_counts as $sec_name => $sec_cnt): ?>
+        <option value="ALL"><?= $active_grade_tab !== 'ALL' ? "All {$active_grade_tab} Sections" : 'All Sections' ?></option>
+        <?php
+          $dropdown_sections = ($active_grade_tab !== 'ALL' && isset($sections_by_grade[$active_grade_tab]))
+            ? $sections_by_grade[$active_grade_tab]
+            : $section_counts;
+          foreach ($dropdown_sections as $sec_name => $sec_cnt):
+        ?>
           <option value="<?= htmlspecialchars($sec_name) ?>" <?= strcasecmp($section_filter, $sec_name) === 0 ? 'selected' : '' ?>>
             <?= htmlspecialchars($sec_name) ?><?= $sec_cnt > 0 ? " ({$sec_cnt})" : '' ?>
           </option>
@@ -660,34 +705,60 @@ if ($view_mode === 'students' && $section_filter !== 'ALL' && $section_filter !=
 
       <button type="submit" class="btn-primary-cta" style="padding: 10px 16px; font-size: 0.85rem;">Filter</button>
       
-      <?php if ($search !== '' || $sy_filter !== 'ALL' || $sem_filter !== 'ALL' || $grade_filter !== 'ALL' || $section_filter !== 'ALL'): ?>
+      <?php if ($search !== '' || $sy_filter !== 'ALL' || $sem_filter !== 'ALL' || $active_grade_tab !== 'ALL' || $section_filter !== 'ALL'): ?>
         <a href="grades_management.php?view=<?= htmlspecialchars($view_mode) ?>" class="btn-primary-cta" style="background: #e2e8f0; color: #475569; padding: 10px 14px; font-size: 0.85rem; text-decoration: none;">Reset</a>
       <?php endif; ?>
     </form>
 
   </div>
 
-  <!-- Clickable Section Quick Filter Pills (For Teachers & Registrar) -->
-  <?php if (!empty($section_counts)): ?>
-    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-      <span style="font-size: 0.8rem; font-weight: 800; color: #334155; margin-right: 4px;">📂 View by Section:</span>
+  <!-- Clean 2-Step Selector: Row 1 Grade Level (7-12), Row 2 Sections for Selected Grade -->
+  <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 16px; margin-bottom: 14px;">
+    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+      <span style="font-size: 0.8rem; font-weight: 800; color: #334155; margin-right: 4px;">🎓 Select Grade Level:</span>
       <?php
-        $sec_qs_all = http_build_query(['view' => $view_mode, 'sy' => $sy_filter, 'search' => $search, 'section' => 'ALL']);
-        $is_all_sec = ($section_filter === 'ALL' || $section_filter === '');
+        $qs_all_grades = http_build_query(['view' => $view_mode, 'sy' => $sy_filter, 'search' => $search, 'grade' => 'ALL', 'section' => 'ALL']);
       ?>
-      <a href="grades_management.php?<?= htmlspecialchars($sec_qs_all) ?>" style="padding: 5px 12px; border-radius: 20px; font-size: 0.78rem; font-weight: 700; text-decoration: none; border: 1px solid <?= $is_all_sec ? '#0f172a' : '#cbd5e1' ?>; background: <?= $is_all_sec ? '#0f172a' : '#ffffff' ?>; color: <?= $is_all_sec ? '#ffffff' : '#475569' ?>;">
-        All Sections
+      <a href="grades_management.php?<?= htmlspecialchars($qs_all_grades) ?>" style="padding: 6px 14px; border-radius: 20px; font-size: 0.8rem; font-weight: 700; text-decoration: none; border: 1px solid <?= $active_grade_tab === 'ALL' ? '#0f172a' : '#cbd5e1' ?>; background: <?= $active_grade_tab === 'ALL' ? '#0f172a' : '#ffffff' ?>; color: <?= $active_grade_tab === 'ALL' ? '#ffffff' : '#475569' ?>;">
+        All Grades
       </a>
-      <?php foreach ($section_counts as $sec_name => $sec_cnt):
-        $is_sec_active = (strcasecmp($section_filter, $sec_name) === 0);
-        $sec_qs = http_build_query(['view' => $view_mode, 'sy' => $sy_filter, 'search' => $search, 'section' => $sec_name]);
+      <?php foreach ($grade_tabs as $g_tab):
+        $g_secs = $sections_by_grade[$g_tab] ?? [];
+        if (empty($g_secs) && $active_grade_tab !== $g_tab) continue;
+        $is_g_active = ($active_grade_tab === $g_tab);
+        $qs_g = http_build_query(['view' => $view_mode, 'sy' => $sy_filter, 'search' => $search, 'grade' => $g_tab, 'section' => 'ALL']);
       ?>
-        <a href="grades_management.php?<?= htmlspecialchars($sec_qs) ?>" style="padding: 5px 12px; border-radius: 20px; font-size: 0.78rem; font-weight: 700; text-decoration: none; border: 1px solid <?= $is_sec_active ? '#0284c7' : '#cbd5e1' ?>; background: <?= $is_sec_active ? '#0284c7' : '#ffffff' ?>; color: <?= $is_sec_active ? '#ffffff' : '#334155' ?>;">
-          <?= htmlspecialchars($sec_name) ?><?= $sec_cnt > 0 ? " ({$sec_cnt})" : '' ?>
+        <a href="grades_management.php?<?= htmlspecialchars($qs_g) ?>" style="padding: 6px 14px; border-radius: 20px; font-size: 0.8rem; font-weight: 700; text-decoration: none; border: 1px solid <?= $is_g_active ? '#0f172a' : '#cbd5e1' ?>; background: <?= $is_g_active ? '#0f172a' : '#ffffff' ?>; color: <?= $is_g_active ? '#ffffff' : '#334155' ?>;">
+          <?= htmlspecialchars($g_tab) ?>
         </a>
       <?php endforeach; ?>
     </div>
-  <?php endif; ?>
+
+    <?php if ($active_grade_tab !== 'ALL' && !empty($sections_by_grade[$active_grade_tab])): ?>
+      <div style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <span style="font-size: 0.78rem; font-weight: 800; color: #0284c7; margin-right: 4px;">📂 <?= htmlspecialchars($active_grade_tab) ?> Sections:</span>
+        <?php
+          $qs_g_all_sec = http_build_query(['view' => $view_mode, 'sy' => $sy_filter, 'search' => $search, 'grade' => $active_grade_tab, 'section' => 'ALL']);
+          $is_g_all_sec = ($section_filter === 'ALL' || $section_filter === '');
+        ?>
+        <a href="grades_management.php?<?= htmlspecialchars($qs_g_all_sec) ?>" style="padding: 5px 12px; border-radius: 20px; font-size: 0.77rem; font-weight: 700; text-decoration: none; border: 1px solid <?= $is_g_all_sec ? '#0284c7' : '#cbd5e1' ?>; background: <?= $is_g_all_sec ? '#0284c7' : '#ffffff' ?>; color: <?= $is_g_all_sec ? '#ffffff' : '#475569' ?>;">
+          All <?= htmlspecialchars($active_grade_tab) ?>
+        </a>
+        <?php foreach ($sections_by_grade[$active_grade_tab] as $sec_name => $sec_cnt):
+          $is_sec_active = (strcasecmp($section_filter, $sec_name) === 0);
+          $sec_qs = http_build_query(['view' => $view_mode, 'sy' => $sy_filter, 'search' => $search, 'grade' => $active_grade_tab, 'section' => $sec_name]);
+        ?>
+          <a href="grades_management.php?<?= htmlspecialchars($sec_qs) ?>" style="padding: 5px 12px; border-radius: 20px; font-size: 0.77rem; font-weight: 700; text-decoration: none; border: 1px solid <?= $is_sec_active ? '#0284c7' : '#cbd5e1' ?>; background: <?= $is_sec_active ? '#0284c7' : '#ffffff' ?>; color: <?= $is_sec_active ? '#ffffff' : '#334155' ?>;">
+            <?= htmlspecialchars($sec_name) ?><?= $sec_cnt > 0 ? " ({$sec_cnt})" : '' ?>
+          </a>
+        <?php endforeach; ?>
+      </div>
+    <?php elseif ($active_grade_tab === 'ALL'): ?>
+      <div style="margin-top: 6px; font-size: 0.76rem; color: #64748b;">
+        💡 Tip: Click a Grade Level (<strong>Grade 7</strong> &ndash; <strong>Grade 12</strong>) above to pick your section and view all students ready for encoding.
+      </div>
+    <?php endif; ?>
+  </div>
 
   <!-- Quick View Switcher (By Student Fast Edit vs Individual Subject Rows) -->
   <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; background: #f8fafc; padding: 10px 14px; border-radius: 10px; border: 1px solid #e2e8f0;">
@@ -733,8 +804,14 @@ if ($view_mode === 'students' && $section_filter !== 'ALL' && $section_filter !=
             <tr>
               <td colspan="7" style="text-align: center; color: #94a3b8; padding: 48px 20px;">
                 <div style="font-size: 2.2rem; margin-bottom: 8px;">📊</div>
-                <div style="font-weight: 700; color: #475569; font-size: 1rem;">No grade records found</div>
-                <div style="font-size: 0.85rem; color: #94a3b8; margin-top: 4px;"><?= $can_edit_grades ? 'Click <strong>"Encode Student Grades (All Subjects)"</strong> or <strong>"Upload CSV / Excel"</strong> to add records.' : 'No grade records have been uploaded yet.' ?></div>
+                <div style="font-weight: 700; color: #475569; font-size: 1rem;">
+                  <?= ($active_grade_tab !== 'ALL' && ($section_filter === 'ALL' || $section_filter === '')) ? "Select a Section in {$active_grade_tab} Above" : 'No grade records found' ?>
+                </div>
+                <div style="font-size: 0.85rem; color: #94a3b8; margin-top: 4px;">
+                  <?= ($active_grade_tab !== 'ALL' && ($section_filter === 'ALL' || $section_filter === ''))
+                      ? "Click your section under <strong>📂 {$active_grade_tab} Sections</strong> above to view all students in that class and encode grades."
+                      : ($can_edit_grades ? 'Click <strong>"Encode Student Grades (All Subjects)"</strong> or <strong>"Upload CSV / Excel"</strong> to add records.' : 'No grade records have been uploaded yet.') ?>
+                </div>
               </td>
             </tr>
           <?php else: ?>

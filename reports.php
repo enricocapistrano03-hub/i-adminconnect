@@ -6,6 +6,8 @@ if ($user_role !== 'admin') {
     die("Access denied.");
 }
 
+require_once __DIR__ . '/includes/report_summary_helper.php';
+
 $current_month_name = date('F Y');
 
 // Fetch high-level totals
@@ -50,6 +52,16 @@ $breakdown_stmt = $pdo->query("SELECT rt.name, COUNT(r.id) as req_count
     GROUP BY rt.id
     ORDER BY req_count DESC, rt.name ASC");
 $breakdown = $breakdown_stmt->fetchAll(PDO::FETCH_ASSOC);
+
+// Fetch requests for Target School / University summary (Principal Report View)
+$school_req_stmt = $pdo->query("SELECT r.tracking_number, u.full_name, u.role, u.section, u.year_level, rt.code as doc_code, rt.name as request_type, r.copies, r.purpose, r.structured_data, r.status, r.created_at, r.stage4_time
+    FROM requests r
+    JOIN users u ON r.user_id = u.id
+    JOIN request_types rt ON r.request_type_id = rt.id
+    ORDER BY r.id DESC");
+$all_report_rows = $school_req_stmt->fetchAll(PDO::FETCH_ASSOC);
+$analytics_data = build_request_analytics_summary($all_report_rows);
+$school_summary_rows = $analytics_data['by_school'];
 
 $bar_colors = [
     '#0284c7', // Sky Blue
@@ -132,8 +144,58 @@ $bar_colors = [
 
   <div style="margin-top: 32px; text-align: right;">
     <a href="export_csv.php?scope=all" class="btn-primary-cta" style="text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
-      <span>📥</span> Download Detailed Report (.CSV)
+      <span>📥</span> Download Executive Summary &amp; Detailed Report (.CSV)
     </a>
+  </div>
+</div>
+
+<!-- 3. Requests Breakdown by Target School / University / Purpose -->
+<div class="content-card" style="margin-top: 22px;">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 10px;">
+    <div>
+      <h2 class="card-title" style="margin: 0;">Requests Breakdown by Target School / University</h2>
+      <p style="font-size: 0.86rem; color: #64748b; margin: 4px 0 0 0;">
+        Summary of student &amp; faculty document requests per destination school/university (including Good Moral Certificate counts per school). Also included in the CSV download.
+      </p>
+    </div>
+    <a href="export_csv.php?scope=student" class="btn-primary-cta" style="background: #0284c7; text-decoration: none; font-size: 0.84rem; padding: 8px 16px; display: inline-flex; align-items: center; gap: 6px;">
+      <span>🎓</span> Download Student Summary (.CSV)
+    </a>
+  </div>
+
+  <div class="table-container" style="margin-top: 16px;">
+    <table class="custom-table">
+      <thead>
+        <tr>
+          <th>Target School / University / Purpose</th>
+          <th style="text-align: center;">Total Requests</th>
+          <th style="text-align: center;">Good Moral</th>
+          <th style="text-align: center;">Form 137 / SF10</th>
+          <th style="text-align: center;">Cert. of Grades</th>
+          <th style="text-align: center;">Enrollment</th>
+          <th style="text-align: center;">Faculty / Other</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php if (empty($school_summary_rows)): ?>
+          <tr>
+            <td colspan="7" style="text-align: center; color: #94a3b8; padding: 30px 16px;">No target school request records available yet.</td>
+          </tr>
+        <?php else: ?>
+          <?php foreach ($school_summary_rows as $sr): ?>
+            <tr>
+              <td style="font-weight: 700; color: #0f172a;"><?= htmlspecialchars($sr['school_or_purpose']) ?></td>
+              <td style="text-align: center;"><span style="background: #e0f2fe; color: #0369a1; padding: 3px 10px; border-radius: 12px; font-weight: 800; font-size: 0.82rem;"><?= (int)$sr['total'] ?></span></td>
+              <td style="text-align: center; font-weight: 700; color: <?= $sr['gmc'] > 0 ? '#166534' : '#94a3b8' ?>;"><?= (int)$sr['gmc'] ?></td>
+              <td style="text-align: center; font-weight: 700; color: <?= $sr['f137'] > 0 ? '#1e40af' : '#94a3b8' ?>;"><?= (int)$sr['f137'] ?></td>
+              <td style="text-align: center; font-weight: 600; color: <?= $sr['cog'] > 0 ? '#0f172a' : '#94a3b8' ?>;"><?= (int)$sr['cog'] ?></td>
+              <td style="text-align: center; font-weight: 600; color: <?= $sr['coe_st'] > 0 ? '#0f172a' : '#94a3b8' ?>;"><?= (int)$sr['coe_st'] ?></td>
+              <td style="text-align: center; font-weight: 600; color: <?= $sr['faculty_other'] > 0 ? '#6d28d9' : '#94a3b8' ?>;"><?= (int)$sr['faculty_other'] ?></td>
+            </tr>
+          <?php endforeach; ?>
+        <?php endif; ?>
+      </tbody>
+    </table>
   </div>
 </div>
 

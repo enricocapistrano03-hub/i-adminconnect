@@ -443,10 +443,28 @@ $kpi_passed = (int)$pdo->query("SELECT COUNT(*) FROM student_grades WHERE remark
 $kpi_rate = ($kpi_records > 0) ? round(($kpi_passed / $kpi_records) * 100, 1) : 0;
 $kpi_subjects = (int)$pdo->query("SELECT COUNT(DISTINCT subject_name) FROM student_grades")->fetchColumn();
 
-// Fetch Filter Dropdown Distinct Values
+// Fetch Filter Dropdown Distinct Values (from both student_grades & registered student profiles)
 $distinct_sy = $pdo->query("SELECT DISTINCT school_year FROM student_grades ORDER BY school_year DESC")->fetchAll(PDO::FETCH_COLUMN);
 $distinct_grades = $pdo->query("SELECT DISTINCT grade_level FROM student_grades ORDER BY grade_level ASC")->fetchAll(PDO::FETCH_COLUMN);
-$distinct_sections = $pdo->query("SELECT DISTINCT section FROM student_grades WHERE section IS NOT NULL AND section != '' ORDER BY section ASC")->fetchAll(PDO::FETCH_COLUMN);
+
+$section_counts = [];
+try {
+    $sec_u_stmt = $pdo->query("SELECT TRIM(section) as sec_name, COUNT(*) as cnt FROM users WHERE role = 'student' AND status IN ('Active', 'Graduated') AND section IS NOT NULL AND TRIM(section) != '' GROUP BY TRIM(section) ORDER BY sec_name ASC");
+    foreach ($sec_u_stmt->fetchAll(PDO::FETCH_ASSOC) as $sr) {
+        $sec_label = $sr['sec_name'];
+        $section_counts[$sec_label] = (int)$sr['cnt'];
+    }
+} catch (Exception $e) {}
+try {
+    $sec_g_stmt = $pdo->query("SELECT DISTINCT TRIM(section) as sec_name FROM student_grades WHERE section IS NOT NULL AND TRIM(section) != '' ORDER BY sec_name ASC");
+    foreach ($sec_g_stmt->fetchAll(PDO::FETCH_COLUMN) as $gsec) {
+        if (!isset($section_counts[$gsec])) {
+            $section_counts[$gsec] = 0;
+        }
+    }
+} catch (Exception $e) {}
+ksort($section_counts, SORT_NATURAL | SORT_FLAG_CASE);
+$distinct_sections = array_keys($section_counts);
 
 // Canonical TagSci curriculum ordering
 $default_tagsci_subjects = tagsci_default_subjects();
@@ -514,8 +532,28 @@ foreach ($grades_list as $row) {
 }
 unset($s);
 
-// Pre-fetch Registered Students for Auto-fill in Add Modal
-$reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FROM users WHERE role = 'student' AND id_number IS NOT NULL AND id_number != '' ORDER BY full_name ASC LIMIT 100")->fetchAll();
+// Pre-fetch Registered Students for Auto-fill & Section Roster
+$reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FROM users WHERE role = 'student' AND status IN ('Active', 'Graduated') AND id_number IS NOT NULL AND TRIM(id_number) != '' ORDER BY section ASC, full_name ASC")->fetchAll();
+
+// When a specific Section is selected in 'students' view, include students in that section who have no grades yet
+$ungraded_section_students = [];
+$roster_sy = ($sy_filter !== 'ALL' && $sy_filter !== '') ? $sy_filter : '2026-2027';
+if ($view_mode === 'students' && $section_filter !== 'ALL' && $section_filter !== '') {
+    $encoded_lrns = [];
+    foreach ($student_summaries as $stu_sum) {
+        $encoded_lrns[trim((string)$stu_sum['lrn'])] = true;
+    }
+    foreach ($reg_students as $rst) {
+        if (strcasecmp(trim((string)($rst['section'] ?? '')), trim($section_filter)) === 0) {
+            if ($search !== '' && stripos($rst['full_name'], $search) === false && stripos($rst['id_number'], $search) === false) {
+                continue;
+            }
+            if (!isset($encoded_lrns[trim((string)$rst['id_number'])])) {
+                $ungraded_section_students[] = $rst;
+            }
+        }
+    }
+}
 ?>
 
 <div class="content-card">
@@ -598,8 +636,17 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
         class="form-control" 
         placeholder="Search LRN, name, subject..." 
         value="<?= htmlspecialchars($search) ?>"
-        style="width: 220px;"
+        style="width: 205px;"
       />
+
+      <select name="section" class="form-control" style="width: auto;" onchange="this.form.submit()">
+        <option value="ALL">All Sections</option>
+        <?php foreach ($section_counts as $sec_name => $sec_cnt): ?>
+          <option value="<?= htmlspecialchars($sec_name) ?>" <?= strcasecmp($section_filter, $sec_name) === 0 ? 'selected' : '' ?>>
+            <?= htmlspecialchars($sec_name) ?><?= $sec_cnt > 0 ? " ({$sec_cnt})" : '' ?>
+          </option>
+        <?php endforeach; ?>
+      </select>
 
       <select name="sy" class="form-control" style="width: auto;" onchange="this.form.submit()">
         <option value="ALL">All School Years</option>
@@ -619,6 +666,28 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
     </form>
 
   </div>
+
+  <!-- Clickable Section Quick Filter Pills (For Teachers & Registrar) -->
+  <?php if (!empty($section_counts)): ?>
+    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+      <span style="font-size: 0.8rem; font-weight: 800; color: #334155; margin-right: 4px;">📂 View by Section:</span>
+      <?php
+        $sec_qs_all = http_build_query(['view' => $view_mode, 'sy' => $sy_filter, 'search' => $search, 'section' => 'ALL']);
+        $is_all_sec = ($section_filter === 'ALL' || $section_filter === '');
+      ?>
+      <a href="grades_management.php?<?= htmlspecialchars($sec_qs_all) ?>" style="padding: 5px 12px; border-radius: 20px; font-size: 0.78rem; font-weight: 700; text-decoration: none; border: 1px solid <?= $is_all_sec ? '#0f172a' : '#cbd5e1' ?>; background: <?= $is_all_sec ? '#0f172a' : '#ffffff' ?>; color: <?= $is_all_sec ? '#ffffff' : '#475569' ?>;">
+        All Sections
+      </a>
+      <?php foreach ($section_counts as $sec_name => $sec_cnt):
+        $is_sec_active = (strcasecmp($section_filter, $sec_name) === 0);
+        $sec_qs = http_build_query(['view' => $view_mode, 'sy' => $sy_filter, 'search' => $search, 'section' => $sec_name]);
+      ?>
+        <a href="grades_management.php?<?= htmlspecialchars($sec_qs) ?>" style="padding: 5px 12px; border-radius: 20px; font-size: 0.78rem; font-weight: 700; text-decoration: none; border: 1px solid <?= $is_sec_active ? '#0284c7' : '#cbd5e1' ?>; background: <?= $is_sec_active ? '#0284c7' : '#ffffff' ?>; color: <?= $is_sec_active ? '#ffffff' : '#334155' ?>;">
+          <?= htmlspecialchars($sec_name) ?><?= $sec_cnt > 0 ? " ({$sec_cnt})" : '' ?>
+        </a>
+      <?php endforeach; ?>
+    </div>
+  <?php endif; ?>
 
   <!-- Quick View Switcher (By Student Fast Edit vs Individual Subject Rows) -->
   <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; background: #f8fafc; padding: 10px 14px; border-radius: 10px; border: 1px solid #e2e8f0;">
@@ -660,7 +729,7 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
           </tr>
         </thead>
         <tbody>
-          <?php if (empty($student_summaries)): ?>
+          <?php if (empty($student_summaries) && empty($ungraded_section_students)): ?>
             <tr>
               <td colspan="7" style="text-align: center; color: #94a3b8; padding: 48px 20px;">
                 <div style="font-size: 2.2rem; margin-bottom: 8px;">📊</div>
@@ -669,6 +738,43 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
               </td>
             </tr>
           <?php else: ?>
+            <?php foreach ($ungraded_section_students as $ust): ?>
+              <tr style="background: #fffbeb;">
+                <td>
+                  <div style="font-weight: 700; color: #0f172a; text-transform: uppercase;"><?= htmlspecialchars($ust['full_name']) ?></div>
+                  <div style="font-size: 0.76rem; color: #64748b; font-family: monospace;">LRN: <?= htmlspecialchars($ust['id_number']) ?></div>
+                </td>
+                <td>
+                  <div style="font-weight: 600; color: #334155;"><?= htmlspecialchars($ust['year_level'] ?: 'Grade 11') ?> &bull; <?= htmlspecialchars($ust['section'] ?: $section_filter) ?></div>
+                  <div style="font-size: 0.75rem; color: #b45309; font-weight: 600;">Registered in section</div>
+                </td>
+                <td>
+                  <div style="font-weight: 600; color: #334155;">S.Y. <?= htmlspecialchars($roster_sy) ?></div>
+                  <div style="font-size: 0.76rem; color: #94a3b8;">Pending grade encoding</div>
+                </td>
+                <td>
+                  <span style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; padding: 3px 8px; border-radius: 6px; font-size: 0.74rem; font-weight: 700;">Not Encoded Yet</span>
+                </td>
+                <td style="text-align: center;">
+                  <span style="color: #94a3b8; font-size: 0.76rem;">0/8 Subjects</span>
+                </td>
+                <td style="text-align: center;">
+                  <span style="color: #94a3b8; font-size: 0.76rem;">&mdash;</span>
+                </td>
+                <td style="text-align: center; white-space: nowrap;">
+                  <?php if ($can_edit_grades): ?>
+                    <button type="button"
+                      class="btn-primary-cta"
+                      style="padding: 6px 14px; font-size: 0.78rem; background: #16a34a; color: white; border: none;"
+                      onclick='openEncodeStudentFor(<?= json_encode($ust['id_number']) ?>, <?= json_encode($ust['full_name']) ?>, <?= json_encode($ust['year_level'] ?: "Grade 11") ?>, <?= json_encode($ust['section'] ?: $section_filter) ?>)'>
+                      ➕ Encode Grades
+                    </button>
+                  <?php else: ?>
+                    <span style="color: #94a3b8; font-size: 0.76rem;">Awaiting teacher encoding</span>
+                  <?php endif; ?>
+                </td>
+              </tr>
+            <?php endforeach; ?>
             <?php foreach ($student_summaries as $stu):
               $all_done = ($stu['total_subjects'] > 0 && $stu['complete_cnt'] === $stu['total_subjects']);
               $gwa = $all_done ? round($stu['final_sum'] / $stu['total_subjects']) : null;
@@ -926,9 +1032,19 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
       <button type="button" onclick="closeStudentReportModal()" style="background: none; border: none; font-size: 1.6rem; color: #64748b; cursor: pointer;">&times;</button>
     </div>
 
-    <!-- Quick Student Lookup Auto-fill -->
+    <!-- Quick Student Lookup Auto-fill (with Section Filter) -->
     <div id="quickStudentPickerRow" style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px;">
-      <label style="display: block; font-weight: 700; font-size: 0.8rem; color: #166534; margin-bottom: 5px;">⚡ Quick Auto-Fill from Registered Students:</label>
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px;">
+        <label style="font-weight: 700; font-size: 0.8rem; color: #166534; margin: 0;">⚡ Quick Auto-Fill from Registered Students:</label>
+        <select id="pickerSectionFilter" class="form-control" style="width: auto; padding: 4px 10px; font-size: 0.78rem; background: white;" onchange="filterStudentPickerBySection(this.value)">
+          <option value="ALL">All Sections</option>
+          <?php foreach ($section_counts as $sec_name => $sec_cnt): ?>
+            <option value="<?= htmlspecialchars($sec_name) ?>" <?= strcasecmp($section_filter, $sec_name) === 0 ? 'selected' : '' ?>>
+              Section: <?= htmlspecialchars($sec_name) ?>
+            </option>
+          <?php endforeach; ?>
+        </select>
+      </div>
       <select id="studentPicker" class="form-control" style="background: white;" onchange="autoFillStudent(this)">
         <option value="">-- Select a student to auto-fill --</option>
         <?php foreach ($reg_students as $st): ?>
@@ -936,7 +1052,7 @@ $reg_students = $pdo->query("SELECT id_number, full_name, year_level, section FR
                   data-name="<?= htmlspecialchars($st['full_name']) ?>"
                   data-grade="<?= htmlspecialchars($st['year_level'] ?: 'Grade 11') ?>"
                   data-sec="<?= htmlspecialchars($st['section'] ?: '') ?>">
-            <?= htmlspecialchars($st['full_name']) ?> (LRN: <?= htmlspecialchars($st['id_number']) ?>)
+            <?= !empty($st['section']) ? '[' . htmlspecialchars($st['section']) . '] ' : '' ?><?= htmlspecialchars($st['full_name']) ?> (LRN: <?= htmlspecialchars($st['id_number']) ?>)
           </option>
         <?php endforeach; ?>
       </select>
@@ -1340,6 +1456,30 @@ function resetToOfficialSubjects() {
   document.getElementById('editor_deleted_ids').value = deletedRowIds.join(',');
 }
 
+function filterStudentPickerBySection(secVal) {
+  const picker = document.getElementById('studentPicker');
+  if (!picker) return;
+  const target = (secVal || 'ALL').trim().toLowerCase();
+  Array.from(picker.options).forEach((opt, idx) => {
+    if (idx === 0) { opt.hidden = false; return; }
+    const optSec = (opt.getAttribute('data-sec') || '').trim().toLowerCase();
+    opt.hidden = (target !== 'all' && optSec !== target);
+  });
+  picker.value = '';
+}
+
+function openEncodeStudentFor(lrn, fullName, gradeLevel, section) {
+  openNewStudentReportModal();
+  document.getElementById('ed_lrn').value = lrn || '';
+  document.getElementById('ed_student_name').value = fullName || '';
+  document.getElementById('ed_grade').value = gradeLevel || 'Grade 11';
+  document.getElementById('ed_section').value = section || '';
+  const sySel = document.querySelector('select[name="sy"]');
+  if (sySel && sySel.value && sySel.value !== 'ALL') {
+    document.getElementById('ed_sy').value = sySel.value;
+  }
+}
+
 function autoFillStudent(selectElem) {
   const opt = selectElem.options[selectElem.selectedIndex];
   if (!opt || !opt.value) return;
@@ -1366,6 +1506,10 @@ function openNewStudentReportModal() {
   document.getElementById('ed_adviser').value = 'ROLDAN DUMALAGAN';
   document.getElementById('ed_sex').value = '';
   document.getElementById('quickStudentPickerRow').style.display = 'block';
+  const secFilterEl = document.getElementById('pickerSectionFilter');
+  if (secFilterEl) {
+    filterStudentPickerBySection(secFilterEl.value);
+  }
 
   const tbody = document.getElementById('editorSubjectsBody');
   tbody.innerHTML = '';

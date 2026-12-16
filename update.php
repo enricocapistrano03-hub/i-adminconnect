@@ -48,6 +48,7 @@ $files = [
     'download_grade_template.php',
     'download_template.php',
     'includes/mailer.php',
+    'includes/report_summary_helper.php',
     'includes/bulk_user_parser.php',
     'includes/sidebar.php',
     'includes/header.php',

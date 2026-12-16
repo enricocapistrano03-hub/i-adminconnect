@@ -151,16 +151,11 @@ $bar_colors = [
 
 <!-- 3. Requests Breakdown by Target School / University / Purpose -->
 <div class="content-card" style="margin-top: 22px;">
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 10px;">
-    <div>
-      <h2 class="card-title" style="margin: 0;">Requests Breakdown by Target School / University</h2>
-      <p style="font-size: 0.86rem; color: #64748b; margin: 4px 0 0 0;">
-        Summary of student &amp; faculty document requests per destination school/university (including Good Moral Certificate counts per school). Also included in the CSV download.
-      </p>
-    </div>
-    <a href="export_csv.php?scope=student" class="btn-primary-cta" style="background: #0284c7; text-decoration: none; font-size: 0.84rem; padding: 8px 16px; display: inline-flex; align-items: center; gap: 6px;">
-      <span>🎓</span> Download Student Summary (.CSV)
-    </a>
+  <div style="margin-bottom: 14px;">
+    <h2 class="card-title" style="margin: 0;">Requests Breakdown by Target School / University</h2>
+    <p style="font-size: 0.86rem; color: #64748b; margin: 4px 0 0 0;">
+      Summary of student &amp; faculty document requests per destination school/university (including Good Moral Certificate counts per school). Included in the main CSV report download above.
+    </p>
   </div>
 
   <div class="table-container" style="margin-top: 16px;">
